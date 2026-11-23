@@ -1,0 +1,534 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Play, Upload } from 'lucide-react';
+import { PlotlyChart } from '../components/charts/PlotlyChart';
+import { MethodComparisonResult } from '../dsp/blockProcessor';
+import { EegDataset } from '../dsp/eegOffline';
+import { extractAudioEnvelope } from '../dsp/relationship';
+import { uploadAudioAsset } from '../services/audioService';
+import { analyzeAudioEegRelationship } from '../services/relationshipService';
+import {
+  AudioSignalData,
+  RelationshipAnalysisResult,
+  RelationshipConfig,
+} from '../types/sonora';
+
+interface AudioEEGRelationshipProps {
+  noisyAudio: AudioSignalData | null;
+  audioResults: MethodComparisonResult[];
+  eegDataset: EegDataset | null;
+  relationshipResult: RelationshipAnalysisResult | null;
+  isDark: boolean;
+  onResultComputed: (res: RelationshipAnalysisResult) => void;
+}
+
+export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
+  noisyAudio,
+  audioResults,
+  eegDataset,
+  relationshipResult,
+  isDark,
+  onResultComputed,
+}) => {
+  const customAudioRef = useRef<HTMLInputElement | null>(null);
+  const [customStimulus, setCustomStimulus] = useState<AudioSignalData | null>(null);
+  const [audioVersion, setAudioVersion] = useState<string>('original');
+  const [envelopeCutoffHz, setEnvelopeCutoffHz] = useState<number>(12);
+
+  const [selectedEegChannel, setSelectedEegChannel] = useState<string>(
+    eegDataset?.channelNames[0] ?? ''
+  );
+  const [trialIndex, setTrialIndex] = useState<number>(1);
+  const [hasTriggerAlignment, setHasTriggerAlignment] = useState<boolean>(false);
+  const [triggerOffsetSec, setTriggerOffsetSec] = useState<number>(0);
+  const [maxLagMs, setMaxLagMs] = useState<number>(500);
+  const [trfRidgeLambda, setTrfRidgeLambda] = useState<number>(1.0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const selectedAudio = useMemo(() => {
+    if (audioVersion === 'custom' && customStimulus) return customStimulus;
+    const matched = audioResults.find((r) => r.methodId === audioVersion);
+    if (matched) return matched.outputAudio;
+    return noisyAudio;
+  }, [audioVersion, customStimulus, audioResults, noisyAudio]);
+
+  const activeEegCh = useMemo(() => {
+    if (!eegDataset) return '';
+    return eegDataset.channelNames.includes(selectedEegChannel)
+      ? selectedEegChannel
+      : eegDataset.channelNames[0];
+  }, [eegDataset, selectedEegChannel]);
+
+  const previewEnvelope = useMemo(() => {
+    if (!selectedAudio) return null;
+    const targetFs = eegDataset?.samplingRateHz ?? 128;
+    const env = extractAudioEnvelope(
+      selectedAudio.samples,
+      selectedAudio.sampleRate,
+      targetFs,
+      envelopeCutoffHz
+    );
+    const time = Array.from({ length: env.length }, (_, i) => Number((i / targetFs).toFixed(3)));
+    return { time, values: Array.from(env) };
+  }, [selectedAudio, eegDataset, envelopeCutoffHz]);
+
+  const handleUploadCustomStimulus = async (file: File) => {
+    setErrorMsg(null);
+    try {
+      const { audio } = await uploadAudioAsset(file);
+      setCustomStimulus(audio);
+      setAudioVersion('custom');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca berkas audio stimulus.');
+    }
+  };
+
+  const handleRunRelationship = async () => {
+    setErrorMsg(null);
+    if (!selectedAudio) {
+      setErrorMsg('Pilih atau unggah stimulus audio terlebih dahulu.');
+      return;
+    }
+    if (!eegDataset || !activeEegCh) {
+      setErrorMsg('Muat dataset EEG pada halaman EEG Analysis terlebih dahulu.');
+      return;
+    }
+
+    try {
+      const cfg: RelationshipConfig = {
+        audioVersionLabel: audioVersion,
+        eegChannel: activeEegCh,
+        trialIndex,
+        hasTriggerAlignment,
+        triggerOffsetSec,
+        envelopeCutoffHz,
+        maxLagMs,
+        trfRidgeLambda,
+        permutations: 60,
+      };
+      const { result } = await analyzeAudioEegRelationship(
+        selectedAudio.samples,
+        selectedAudio.sampleRate,
+        eegDataset.channels[activeEegCh],
+        eegDataset.samplingRateHz,
+        cfg
+      );
+      onResultComputed(result);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menjalankan analisis Audio–EEG.');
+    }
+  };
+
+  const accentColor = isDark ? '#4E8EF7' : '#3478F6';
+  const mutedColor = isDark ? '#98989F' : '#86868B';
+  const successColor = isDark ? '#38B87A' : '#30A46C';
+
+  return (
+    <div className="space-y-6">
+      {/* Scientific Guardrail Banner */}
+      <section className="rounded-2xl border border-[var(--warning)]/45 bg-[var(--warning)]/10 p-4 text-[13px] text-[var(--text-primary)]">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+          <div className="space-y-1">
+            <div className="font-semibold">
+              Batasan Ilmiah &amp; Status Sinkronisasi Trigger:{' '}
+              {hasTriggerAlignment
+                ? 'Trigger Eksperimental Dikonfirmasi Pengguna'
+                : 'Mode Eksploratori (Tanpa Trigger Sinkronisasi)'}
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+              Jangan memasangkan rekaman EEG dan audio yang tidak direkam dalam sesi eksperimen yang sama seolah-olah keduanya memiliki hubungan stimulus–respons tervalidasi. Korelasi silang, koherensi, dan skor TRF tidak membuktikan kausalitas—dan versi audio terfilter tidak boleh diklaim mengubah respons otak apabila EEG tidak direkam saat subjek mendengarkan versi audio tersebut.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Two Separate Input Panels: A. Audio Stimulus & B. EEG Recording */}
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {/* A. AUDIO STIMULUS */}
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div>
+              <h2 className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+                A. Stimulus Audio
+              </h2>
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                Ekstraksi envelope amplitudo dan konfigurasi sampling rate audio.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => customAudioRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Unggah Stimulus
+            </button>
+            <input
+              ref={customAudioRef}
+              type="file"
+              accept=".wav,.mp3,.flac,audio/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleUploadCustomStimulus(file);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                Versi Stimulus Audio
+              </label>
+              <select
+                value={audioVersion}
+                onChange={(e) => setAudioVersion(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
+              >
+                <option value="original">Audio Masukan Asli</option>
+                {audioResults.map((r) => (
+                  <option key={r.methodId} value={r.methodId}>
+                    {r.methodLabel}
+                  </option>
+                ))}
+                {customStimulus && <option value="custom">{customStimulus.name}</option>}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                Cutoff Low-pass Envelope ({envelopeCutoffHz} Hz)
+              </label>
+              <input
+                type="range"
+                min={4}
+                max={25}
+                step={1}
+                value={envelopeCutoffHz}
+                onChange={(e) => setEnvelopeCutoffHz(Number(e.target.value))}
+                className="sonora-slider mt-2.5 w-full"
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
+            <span className="text-[var(--text-secondary)]">
+              Audio aktif:{' '}
+              <strong className="font-mono text-[var(--text-primary)]">
+                {selectedAudio ? selectedAudio.name : 'Belum tersedia'}
+              </strong>
+            </span>
+            <span className="font-mono text-[var(--text-primary)]">
+              {selectedAudio
+                ? `${selectedAudio.sampleRate.toLocaleString('id-ID')} Hz · ${selectedAudio.durationSec.toFixed(2)} s`
+                : '—'}
+            </span>
+          </div>
+        </div>
+
+        {/* B. EEG RECORDING */}
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
+          <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div>
+              <h2 className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+                B. Rekaman EEG
+              </h2>
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                Pilih kanal EEG, trial eksperimen, dan penyelarasan trigger bila tersedia.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRunRelationship}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Analisis Relasi
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                Kanal EEG
+              </label>
+              <select
+                disabled={!eegDataset}
+                value={activeEegCh}
+                onChange={(e) => setSelectedEegChannel(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px] disabled:opacity-45"
+              >
+                {eegDataset ? (
+                  eegDataset.channelNames.map((ch) => (
+                    <option key={ch} value={ch}>
+                      {ch}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">Belum ada dataset EEG</option>
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                Trial / Segmen
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                value={trialIndex}
+                onChange={(e) => setTrialIndex(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                Offset Trigger (detik)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                value={triggerOffsetSec}
+                onChange={(e) => setTriggerOffsetSec(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
+            <label className="inline-flex items-center gap-2 text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={hasTriggerAlignment}
+                onChange={(e) => setHasTriggerAlignment(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              <span>Data memiliki informasi trigger stimulus tersinkronisasi</span>
+            </label>
+            <div className="flex items-center gap-3 font-mono text-[11.5px] text-[var(--text-secondary)]">
+              <span>Lag maks:</span>
+              <input
+                type="number"
+                min={100}
+                max={1000}
+                step={50}
+                value={maxLagMs}
+                onChange={(e) => setMaxLagMs(Number(e.target.value) || 500)}
+                className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-right"
+              />
+              <span>ms · λ=</span>
+              <input
+                type="number"
+                min={0.1}
+                max={10}
+                step={0.1}
+                value={trfRidgeLambda}
+                onChange={(e) => setTrfRidgeLambda(Number(e.target.value) || 1)}
+                className="w-14 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-right"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {errorMsg && (
+        <div className="rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-3 text-[13px] text-[var(--error)]">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Preview Envelope if relationship not yet run */}
+      {!relationshipResult && previewEnvelope && (
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
+          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+            Pratinjau Envelope Amplitudo Audio (Z-Score)
+          </h3>
+          <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
+            Muat dataset EEG di halaman EEG Analysis lalu klik &ldquo;Analisis Relasi&rdquo; untuk menghitung korelasi silang, koherensi, dan TRF.
+          </p>
+          <PlotlyChart
+            isDark={isDark}
+            height={210}
+            data={[
+              {
+                x: previewEnvelope.time,
+                y: previewEnvelope.values,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'Envelope Audio (Z)',
+                line: { color: accentColor, width: 1.5 },
+              },
+            ]}
+            layout={{
+              xaxis: { title: { text: 'Waktu (detik)' } },
+              yaxis: { title: { text: 'Amplitudo Ternormalisasi (Z)' } },
+            }}
+          />
+        </section>
+      )}
+
+      {/* Results Plots & Summary Metrics */}
+      {relationshipResult && (
+        <>
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="text-[11.5px] text-[var(--text-secondary)]">Korelasi Silang Puncak</div>
+              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
+                r = {relationshipResult.peakCorrelation.toFixed(3)}
+              </div>
+              <div className="mt-0.5 font-mono text-[11.5px] text-[var(--text-secondary)]">
+                Lag {relationshipResult.peakLagMs.toFixed(1)} ms
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="text-[11.5px] text-[var(--text-secondary)]">Koherensi Rata-rata (1–12 Hz)</div>
+              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {relationshipResult.meanCoherenceLowBand.toFixed(3)}
+              </div>
+              <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+                Magnitude-squared coherence
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="text-[11.5px] text-[var(--text-secondary)]">Skor Prediksi TRF</div>
+              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--accent)]">
+                r = {relationshipResult.predictionScoreR.toFixed(3)}
+              </div>
+              <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+                Model maju Ridge (0–350 ms)
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="text-[11.5px] text-[var(--text-secondary)]">Uji Permutasi Sirkular</div>
+              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
+                p = {relationshipResult.permutationPValue.toFixed(3)}
+              </div>
+              <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+                {relationshipResult.hasTriggerAlignment ? 'Tersinkronisasi' : 'Eksploratori non-trigger'}
+              </div>
+            </div>
+          </section>
+
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {/* Envelope vs EEG */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                Envelope Audio vs. Gelombang EEG ({activeEegCh})
+              </h3>
+              <PlotlyChart
+                isDark={isDark}
+                height={230}
+                data={[
+                  {
+                    x: relationshipResult.timeSec,
+                    y: relationshipResult.audioEnvelope,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: 'Envelope Audio (Z)',
+                    line: { color: accentColor, width: 1.5 },
+                  },
+                  {
+                    x: relationshipResult.timeSec,
+                    y: relationshipResult.eegSignal,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: `EEG ${activeEegCh} (Z)`,
+                    line: { color: mutedColor, width: 1.1 },
+                  },
+                ]}
+                layout={{
+                  xaxis: { title: { text: 'Waktu Terselaraskan (detik)' } },
+                  yaxis: { title: { text: 'Amplitudo Z-Score' } },
+                }}
+              />
+            </div>
+
+            {/* Cross-Correlation */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                Fungsi Korelasi Silang (Cross-Correlation)
+              </h3>
+              <PlotlyChart
+                isDark={isDark}
+                height={230}
+                data={[
+                  {
+                    x: relationshipResult.lagsMs,
+                    y: relationshipResult.crossCorrelation,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: 'Korelasi (r)',
+                    line: { color: accentColor, width: 1.6 },
+                  },
+                ]}
+                layout={{
+                  xaxis: { title: { text: 'Lag Waktu (ms)' } },
+                  yaxis: { title: { text: 'Korelasi r' }, range: [-1, 1] },
+                }}
+              />
+            </div>
+
+            {/* Coherence */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                Koherensi Spektral Welch (0–30 Hz)
+              </h3>
+              <PlotlyChart
+                isDark={isDark}
+                height={230}
+                data={[
+                  {
+                    x: relationshipResult.coherenceFreqsHz,
+                    y: relationshipResult.coherenceValues,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: 'Koherensi Cxy(f)',
+                    line: { color: successColor, width: 1.7 },
+                  },
+                ]}
+                layout={{
+                  xaxis: { title: { text: 'Frekuensi (Hz)' } },
+                  yaxis: { title: { text: 'Koherensi' }, range: [0, 1.05] },
+                }}
+              />
+            </div>
+
+            {/* TRF Response */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                Temporal Response Function (TRF · 0–350 ms)
+              </h3>
+              <PlotlyChart
+                isDark={isDark}
+                height={230}
+                data={[
+                  {
+                    x: relationshipResult.trfLagsMs,
+                    y: relationshipResult.trfWeights,
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: 'Bobot TRF w(τ)',
+                    line: { color: accentColor, width: 1.8 },
+                    marker: { size: 5 },
+                  },
+                ]}
+                layout={{
+                  xaxis: { title: { text: 'Lag Respons τ (ms)' } },
+                  yaxis: { title: { text: 'Bobot TRF' } },
+                }}
+              />
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+};

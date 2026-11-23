@@ -1,16 +1,15 @@
-export type NavSectionId =
+export type NavPageId =
   | 'overview'
-  | 'audio-input'
-  | 'signal-analysis'
-  | 'method-comparison'
-  | 'filter-lab'
-  | 'evaluation-metrics'
-  | 'audio-playback'
-  | 'experiment-history'
-  | 'eeg-analysis'
-  | 'cross-domain'
-  | 'general-settings'
-  | 'processing-settings';
+  | 'audio'
+  | 'eeg'
+  | 'relationship'
+  | 'lab'
+  | 'evaluation'
+  | 'docs';
+
+export type NavSectionId = NavPageId;
+
+export type AppMode = 'interpretation' | 'code';
 
 export type FilterArchitecture = 'FIR' | 'IIR';
 export type FilterType = 'lowpass' | 'highpass' | 'bandpass' | 'bandstop';
@@ -85,47 +84,6 @@ export interface ReferenceComparisonMetrics {
   alignedSamples: number;
 }
 
-export interface ProcessingRunRecord {
-  id: string;
-  timestamp: string;
-  audioFilename: string;
-  referenceFilename: string | null;
-  filterArchitecture: FilterArchitecture;
-  filterType: FilterType;
-  cutoffLabel: string;
-  order: number;
-  sampleRate: number;
-  processingDurationMs: number;
-  snrDb: number | null;
-  snrImprovementDb: number | null;
-  mse: number | null;
-  rmse: number | null;
-  status: 'Completed' | 'Failed';
-  isDemoData: boolean;
-  config: FilterConfig;
-}
-
-export interface SessionRunEntry {
-  id: string;
-  timestamp: string;
-  datasetName: string;
-  scenario: 'A' | 'B' | 'C';
-  blockSize: number;
-  sampleRate: number;
-  bestSnrMethod: string;
-  bestOutputSnrDb: number | null;
-  snrIsEstimate: boolean;
-  summaryRows: Array<{
-    methodLabel: string;
-    outputSnrDb: number | null;
-    snrImprovementDb: number | null;
-    mse: number | null;
-    rmse: number | null;
-    computePerBlockMs: number;
-    status: string;
-  }>;
-}
-
 export interface LabPreferences {
   defaultSampleRate: number;
   defaultBlockSize: number;
@@ -142,7 +100,81 @@ export interface LabPreferences {
   channelHandling: 'mono-mix' | 'left-only';
 }
 
-// Legacy EEG & App types preserved for existing helper files compatibility
+export interface CsvParsePreview {
+  filename: string;
+  headers: string[];
+  rowCount: number;
+  suggestedTimeCol: string | null;
+  inferredFs: number | null;
+  rawText: string;
+}
+
+export interface RelationshipConfig {
+  audioVersionLabel: string;
+  eegChannel: string;
+  trialIndex: number;
+  hasTriggerAlignment: boolean;
+  triggerOffsetSec: number;
+  envelopeCutoffHz: number;
+  maxLagMs: number;
+  trfRidgeLambda: number;
+  permutations: number;
+}
+
+export interface RelationshipAnalysisResult {
+  sampleRateHz: number;
+  alignedSamples: number;
+  durationSec: number;
+  timeSec: number[];
+  audioEnvelope: number[];
+  eegSignal: number[];
+  lagsMs: number[];
+  crossCorrelation: number[];
+  peakCorrelation: number;
+  peakLagMs: number;
+  coherenceFreqsHz: number[];
+  coherenceValues: number[];
+  meanCoherenceLowBand: number;
+  trfLagsMs: number[];
+  trfWeights: number[];
+  predictionScoreR: number;
+  permutationPValue: number;
+  hasTriggerAlignment: boolean;
+  processingTimeMs: number;
+}
+
+export type LabTopicId =
+  | 'sampling'
+  | 'sinusoidal'
+  | 'fourier'
+  | 'filtering'
+  | 'spectral-subtraction';
+
+export interface SignalLabParams {
+  topic: LabTopicId;
+  sampleRateHz: number;
+  freq1Hz: number;
+  freq2Hz: number;
+  amplitude: number;
+  phaseRad: number;
+  quantizationBits: number;
+  noiseStd: number;
+  filterArchitecture: FilterArchitecture;
+  filterType: FilterType;
+  cutoffHz: number;
+  cutoffHighHz: number;
+  filterOrder: number;
+  subtractionAlpha: number;
+}
+
+export interface ApiHealthStatus {
+  backendConnected: boolean;
+  modeLabel: string;
+  endpointUrl: string;
+  checkedAt: string;
+}
+
+// Legacy compatibility types referenced by older helper files if left on disk
 export type BrainwaveBandName = 'Delta' | 'Theta' | 'Alpha' | 'Beta' | 'Gamma';
 export interface BandPowerSummary {
   band: BrainwaveBandName;
@@ -179,34 +211,42 @@ export interface EegSession {
   conditionA: EegConditionData;
   conditionB: EegConditionData;
 }
-export interface ExperimentRecord {
+export interface ProcessingRunRecord {
   id: string;
-  name: string;
-  description: string;
-  createdAt: string;
+  timestamp: string;
   audioFilename: string;
   referenceFilename: string | null;
-  filterConfig: FilterConfig;
-  processingDurationMs: number | null;
+  filterArchitecture: FilterArchitecture;
+  filterType: FilterType;
+  cutoffLabel: string;
+  order: number;
+  sampleRate: number;
+  processingDurationMs: number;
   snrDb: number | null;
+  snrImprovementDb: number | null;
   mse: number | null;
   rmse: number | null;
-  eegSessionId: string | null;
-  eegSessionTitle: string | null;
-  status: 'Completed' | 'Draft';
+  status: 'Completed' | 'Failed';
   isDemoData: boolean;
+  config: FilterConfig;
 }
-export interface AppSettings {
-  defaultFftSize: 256 | 512 | 1024 | 2048;
-  defaultWindowType: WindowType;
-  defaultSampleRate: number;
-  defaultZeroPhase: boolean;
-}
-export interface AppNotification {
+export interface SessionRunEntry {
   id: string;
-  type: 'success' | 'error' | 'info' | 'warning';
-  title: string;
-  message: string;
   timestamp: string;
-  read: boolean;
+  datasetName: string;
+  scenario: 'A' | 'B' | 'C';
+  blockSize: number;
+  sampleRate: number;
+  bestSnrMethod: string;
+  bestOutputSnrDb: number | null;
+  snrIsEstimate: boolean;
+  summaryRows: Array<{
+    methodLabel: string;
+    outputSnrDb: number | null;
+    snrImprovementDb: number | null;
+    mse: number | null;
+    rmse: number | null;
+    computePerBlockMs: number;
+    status: string;
+  }>;
 }

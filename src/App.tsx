@@ -1,22 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Menu, Settings } from 'lucide-react';
-import { AudioInputSection } from './components/AudioInputSection';
-import { CrossDomainSection } from './components/CrossDomainSection';
-import { EegAnalysisSection } from './components/EegAnalysisSection';
-import { EvaluationAndOutputSection } from './components/EvaluationAndOutputSection';
-import { ExperimentHistorySection } from './components/ExperimentHistorySection';
-import { FilterLabSection } from './components/FilterLabSection';
-import { MethodConfigPanel, MethodTabId } from './components/MethodConfigPanel';
-import { NavigationSidebar } from './components/NavigationSidebar';
-import { SettingsSection } from './components/SettingsSection';
-import { SignalMonitorSection } from './components/SignalMonitorSection';
-import { decodeAudioFile, encodeWavBlob } from './dsp/audioUtils';
-import {
-  MethodComparisonResult,
-  runThreeMethodComparison,
-} from './dsp/blockProcessor';
-import { EegDataset, EegEvaluationRow, EegProcessingOutput } from './dsp/eegOffline';
-import { fftRadix2, getWindowCoefficients } from './dsp/fft';
+import { CodeModePanel } from './components/code-viewer/CodeModePanel';
+import { InterpretationPanel } from './components/interpretation/InterpretationPanel';
+import { Sidebar } from './components/layout/Sidebar';
+import { TopHeader } from './components/layout/TopHeader';
+import { encodeWavBlob } from './dsp/audioUtils';
+import { MethodComparisonResult } from './dsp/blockProcessor';
+import { EegDataset, EegProcessingOutput } from './dsp/eegOffline';
 import {
   buildScenarioAPair,
   buildScenarioBDemoSignal,
@@ -24,73 +13,56 @@ import {
   SyntheticNoiseKind,
 } from './dsp/scenarios';
 import { SpectralSubtractionConfig } from './dsp/spectralSubtraction';
+import { AudioEEGRelationship } from './pages/AudioEEGRelationship';
+import { AudioProcessing } from './pages/AudioProcessing';
+import { Documentation } from './pages/Documentation';
+import { EEGAnalysis } from './pages/EEGAnalysis';
+import { Overview } from './pages/Overview';
+import { PerformanceEvaluation } from './pages/PerformanceEvaluation';
+import { SignalLaboratory } from './pages/SignalLaboratory';
+import { processAudioNoiseReduction, uploadAudioAsset } from './services/audioService';
 import {
+  AppMode,
   AudioSignalData,
   FilterConfig,
-  LabPreferences,
-  NavSectionId,
-  SessionRunEntry,
+  NavPageId,
+  RelationshipAnalysisResult,
+  SignalLabParams,
 } from './types/sonora';
 
-const NAV_META: Record<NavSectionId, { group: string; title: string }> = {
-  overview: { group: 'WORKSPACE', title: 'Overview' },
-  'audio-input': { group: 'WORKSPACE', title: 'Audio Input' },
-  'signal-analysis': { group: 'WORKSPACE', title: 'Signal Analysis' },
-  'method-comparison': { group: 'WORKSPACE', title: 'Method Comparison' },
-  'filter-lab': { group: 'WORKSPACE', title: 'Filter Laboratory' },
-  'eeg-analysis': { group: 'WORKSPACE', title: 'EEG Signal Analysis' },
-  'evaluation-metrics': { group: 'RESULTS', title: 'Evaluation Metrics' },
-  'audio-playback': { group: 'RESULTS', title: 'Audio Playback' },
-  'cross-domain': { group: 'RESULTS', title: 'Cross-Domain Comparison' },
-  'experiment-history': { group: 'RESULTS', title: 'Experiment History' },
-  'general-settings': { group: 'CONFIGURATION', title: 'General Settings' },
-  'processing-settings': { group: 'CONFIGURATION', title: 'Processing Settings' },
+const PAGE_META: Record<NavPageId, { title: string; breadcrumb: string }> = {
+  overview: { title: 'Ringkasan Laboratorium', breadcrumb: 'Overview' },
+  audio: { title: 'Pemrosesan Audio Langsung', breadcrumb: 'Live Audio Processing' },
+  eeg: { title: 'Analisis Sinyal EEG', breadcrumb: 'EEG Analysis' },
+  relationship: { title: 'Eksplorasi Relasi Audio–EEG', breadcrumb: 'Audio–EEG Relationship' },
+  lab: { title: 'Laboratorium Sinyal Interaktif', breadcrumb: 'Signal Laboratory' },
+  evaluation: { title: 'Evaluasi Performa', breadcrumb: 'Performance Evaluation' },
+  docs: { title: 'Dokumentasi & Arsitektur', breadcrumb: 'Documentation' },
 };
 
 export default function App() {
-  const [activeNav, setActiveNav] = useState<NavSectionId>('overview');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activePage, setActivePage] = useState<NavPageId>('overview');
+  const [appMode, setAppMode] = useState<AppMode>('interpretation');
+  const [isDark, setIsDark] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
-  const [preferences, setPreferences] = useState<LabPreferences>({
-    defaultSampleRate: 16000,
-    defaultBlockSize: 1024,
-    defaultFirOrder: 48,
-    defaultIirOrder: 4,
-    defaultFrameSize: 512,
-    defaultOverlapRatio: 0.5,
-    waveformDisplayMode: 'overlay',
-    fftScale: 'linear',
-    spectrogramRangeMin: -95,
-    spectrogramRangeMax: -10,
-    showGrid: true,
-    numericalPrecision: 2,
-    channelHandling: 'mono-mix',
-  });
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
 
-  // Scenario & signal state
+  // Audio state
   const [scenario, setScenario] = useState<DataScenario>('A');
   const [syntheticNoiseKind, setSyntheticNoiseKind] = useState<SyntheticNoiseKind>('white');
   const [syntheticSnrDb, setSyntheticSnrDb] = useState<number>(10);
   const [noiseSegmentSec, setNoiseSegmentSec] = useState<number>(2.0);
-  const [alignmentOffsetSamples, setAlignmentOffsetSamples] = useState<number>(0);
-
   const [noisyAudio, setNoisyAudio] = useState<AudioSignalData | null>(null);
   const [referenceAudio, setReferenceAudio] = useState<AudioSignalData | null>(null);
   const [cleanBaseAudio, setCleanBaseAudio] = useState<AudioSignalData | null>(null);
   const [isLiveMicSource, setIsLiveMicSource] = useState<boolean>(false);
 
-  // Microphone live capture state
-  const [isRecording, setIsRecording] = useState<boolean>(false);
-  const [recordingDurationSec, setRecordingDurationSec] = useState<number>(0);
-  const [micLevelDb, setMicLevelDb] = useState<number>(-96);
-  const [micLevelPct, setMicLevelPct] = useState<number>(0);
-  const [micPermission, setMicPermission] = useState<'prompt' | 'granted' | 'denied'>('prompt');
-  const [liveTimeDomain, setLiveTimeDomain] = useState<number[]>([]);
-  const [liveFftDb, setLiveFftDb] = useState<{ freqs: number[]; db: number[] } | null>(null);
-
-  // Method configuration state (preserving existing filterConfig/spectralConfig structure)
-  const [activeMethodTab, setActiveMethodTab] = useState<MethodTabId>('fir');
-  const [blockSize, setBlockSize] = useState<number>(1024);
+  const [activeAudioMethod, setActiveAudioMethod] = useState<'fir' | 'iir' | 'spectral'>('fir');
+  const [blockSize] = useState<number>(1024);
 
   const [firConfig, setFirConfig] = useState<FilterConfig>({
     architecture: 'FIR',
@@ -122,34 +94,64 @@ export default function App() {
     noiseSegmentSec: 2.0,
   });
 
-  // Comparison results, session history & playback marker
-  const [results, setResults] = useState<MethodComparisonResult[]>([]);
-  const [sessionHistory, setSessionHistory] = useState<SessionRunEntry[]>([]);
+  const [audioResults, setAudioResults] = useState<MethodComparisonResult[]>([]);
   const [isRunningComparison, setIsRunningComparison] = useState<boolean>(false);
-  const [playbackTimeSec, setPlaybackTimeSec] = useState<number | null>(null);
-  const [lastStatusText, setLastStatusText] = useState<string>(
-    'Ready — Scenario A loaded (white noise, 10 dB SNR).'
-  );
+  const [statusText, setStatusText] = useState<string>('Siap · DEMO DATA Skenario A dimuat');
 
-  // Offline EEG module state (isolated from audio DSP pipeline)
-  const [eegDataset, setEegDataset] = useState<EegDataset | null>(null);
-  const [eegOutput, setEegOutput] = useState<EegProcessingOutput | null>(null);
-  const [eegHistoryRows, setEegHistoryRows] = useState<EegEvaluationRow[]>([]);
-
-  // WebAudio microphone refs
+  // Microphone recording state
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [recordingDurationSec, setRecordingDurationSec] = useState<number>(0);
+  const [micLevelDb, setMicLevelDb] = useState<number>(-96);
+  const [micLevelPct, setMicLevelPct] = useState<number>(0);
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micChunksRef = useRef<Float32Array[]>([]);
   const micRafRef = useRef<number | null>(null);
-  const micStartTimeRef = useRef<number>(0);
+  const micStartRef = useRef<number>(0);
 
-  // Initialize Scenario A on mount so laboratory plots display real signal data immediately
+  // EEG state (offline secondary module)
+  const [eegDataset, setEegDataset] = useState<EegDataset | null>(null);
+  const [eegOutput, setEegOutput] = useState<EegProcessingOutput | null>(null);
+  const [eegFocusChannel, setEegFocusChannel] = useState<string>('');
+  const [eegFilterConfig, setEegFilterConfig] = useState<FilterConfig>({
+    architecture: 'IIR',
+    type: 'bandpass',
+    cutoffHz: 1,
+    cutoffHighHz: 40,
+    order: 4,
+    sampleRate: 256,
+    windowType: 'hamming',
+    zeroPhase: true,
+  });
+
+  // Audio-EEG relationship state
+  const [relationshipResult, setRelationshipResult] =
+    useState<RelationshipAnalysisResult | null>(null);
+
+  // Interactive Signal Lab state
+  const [labParams, setLabParams] = useState<SignalLabParams>({
+    topic: 'filtering',
+    sampleRateHz: 1000,
+    freq1Hz: 40,
+    freq2Hz: 260,
+    amplitude: 0.8,
+    phaseRad: 0,
+    quantizationBits: 8,
+    noiseStd: 0.25,
+    filterArchitecture: 'FIR',
+    filterType: 'lowpass',
+    cutoffHz: 120,
+    cutoffHighHz: 300,
+    filterOrder: 32,
+    subtractionAlpha: 1.5,
+  });
+
+  // Initialize deterministic Scenario A demo signal on mount
   useEffect(() => {
     const initial = buildScenarioAPair('white', 10);
     setNoisyAudio(initial.noisy);
     setReferenceAudio(initial.cleanReference);
     setCleanBaseAudio(initial.cleanReference);
-    setIsLiveMicSource(false);
   }, []);
 
   const syncSampleRateConfigs = useCallback((fs: number) => {
@@ -170,20 +172,13 @@ export default function App() {
 
   const handleStartRecording = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setLastStatusText('Browser does not support MediaDevices microphone capture.');
+      setStatusText('Browser tidak mendukung perekaman mikrofon MediaDevices.');
       return;
     }
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
-      setMicPermission('granted');
-
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -191,72 +186,39 @@ export default function App() {
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
-
       const processor = ctx.createScriptProcessor(2048, 1, 1);
+
       micChunksRef.current = [];
       processor.onaudioprocess = (ev) => {
-        const inputData = ev.inputBuffer.getChannelData(0);
-        micChunksRef.current.push(new Float32Array(inputData));
+        micChunksRef.current.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
       };
-
       source.connect(analyser);
       analyser.connect(processor);
       processor.connect(ctx.destination);
 
       micStreamRef.current = stream;
       micCtxRef.current = ctx;
-      micStartTimeRef.current = performance.now();
+      micStartRef.current = performance.now();
       setIsRecording(true);
-      setResults([]);
-      setPlaybackTimeSec(null);
-      setLastStatusText(`Recording live microphone signal at ${ctx.sampleRate} Hz…`);
+      setAudioResults([]);
+      setStatusText(`Merekam mikrofon pada ${ctx.sampleRate} Hz…`);
 
       const timeBuf = new Float32Array(analyser.fftSize);
-      const fftRe = new Float64Array(analyser.fftSize);
-      const fftIm = new Float64Array(analyser.fftSize);
-      const win = getWindowCoefficients(analyser.fftSize, 'hann');
-      const half = analyser.fftSize >> 1;
-      const freqs = Array.from(
-        { length: half + 1 },
-        (_, k) => (k * ctx.sampleRate) / analyser.fftSize
-      );
-
-      const updateLive = () => {
+      const tick = () => {
         analyser.getFloatTimeDomainData(timeBuf);
         let sumSq = 0;
-        for (let i = 0; i < timeBuf.length; i++) {
-          sumSq += timeBuf[i] * timeBuf[i];
-        }
+        for (let i = 0; i < timeBuf.length; i++) sumSq += timeBuf[i] * timeBuf[i];
         const rms = Math.sqrt(sumSq / timeBuf.length);
         const db = 20 * Math.log10(Math.max(rms, 1e-5));
         setMicLevelDb(db);
         setMicLevelPct(Math.max(0, Math.min(100, ((db + 60) / 60) * 100)));
-        setRecordingDurationSec((performance.now() - micStartTimeRef.current) / 1000);
-        setLiveTimeDomain(Array.from(timeBuf));
-
-        fftRe.fill(0);
-        fftIm.fill(0);
-        for (let i = 0; i < analyser.fftSize; i++) {
-          fftRe[i] = timeBuf[i] * win[i];
-        }
-        fftRadix2(fftRe, fftIm);
-        const dbBins = new Array<number>(half + 1);
-        for (let k = 0; k <= half; k++) {
-          const mag = (Math.hypot(fftRe[k], fftIm[k]) * 2) / analyser.fftSize;
-          dbBins[k] = 20 * Math.log10(Math.max(mag, 1e-6));
-        }
-        setLiveFftDb({ freqs, db: dbBins });
-
-        micRafRef.current = requestAnimationFrame(updateLive);
+        setRecordingDurationSec((performance.now() - micStartRef.current) / 1000);
+        micRafRef.current = requestAnimationFrame(tick);
       };
-
-      micRafRef.current = requestAnimationFrame(updateLive);
+      micRafRef.current = requestAnimationFrame(tick);
     } catch (err) {
-      setMicPermission('denied');
-      setLastStatusText(
-        err instanceof Error
-          ? `Microphone error: ${err.message}`
-          : 'Microphone permission denied or unavailable.'
+      setStatusText(
+        err instanceof Error ? `Galat mikrofon: ${err.message}` : 'Izin mikrofon ditolak.'
       );
     }
   };
@@ -284,14 +246,14 @@ export default function App() {
     setMicLevelPct(0);
 
     if (totalLen < 256) {
-      setLastStatusText('Microphone capture too short. Record at least 0.5 seconds.');
+      setStatusText('Rekaman terlalu singkat. Rekam minimal 0,5 detik.');
       return;
     }
 
     const wavBlob = encodeWavBlob([combined], fs);
     const recorded: AudioSignalData = {
       id: `mic-${Date.now()}`,
-      name: `mic_capture_${new Date().toISOString().slice(11, 19).replace(/:/g, '')}.wav`,
+      name: `rekaman_mikrofon_${new Date().toISOString().slice(11, 19).replace(/:/g, '')}.wav`,
       format: 'WAV',
       fileSizeBytes: wavBlob.size,
       durationSec: totalLen / fs,
@@ -306,65 +268,62 @@ export default function App() {
 
     setNoisyAudio(recorded);
     setIsLiveMicSource(true);
-    setReferenceAudio(scenario === 'C' ? referenceAudio : null);
-    if (scenario === 'A') setScenario('B');
+    if (scenario === 'A') {
+      setScenario('B');
+      setReferenceAudio(null);
+    }
     syncSampleRateConfigs(fs);
-    setLastStatusText(
-      `Captured ${recorded.durationSec.toFixed(2)}s from microphone (${fs} Hz). Ready to run comparison.`
-    );
+    setStatusText(`Rekaman mikrofon siap (${recorded.durationSec.toFixed(2)}s, ${fs} Hz).`);
   };
 
   const handleUploadNoisy = async (file: File) => {
     try {
-      const decoded = await decodeAudioFile(file);
-      setNoisyAudio(decoded);
+      const { audio } = await uploadAudioAsset(file);
+      setNoisyAudio(audio);
       setIsLiveMicSource(false);
-      setResults([]);
-      setPlaybackTimeSec(null);
-      syncSampleRateConfigs(decoded.sampleRate);
-
+      setAudioResults([]);
+      syncSampleRateConfigs(audio.sampleRate);
       if (scenario === 'A') {
-        setCleanBaseAudio(decoded);
-        setReferenceAudio(decoded);
+        setCleanBaseAudio(audio);
+        setReferenceAudio(audio);
       }
-      setLastStatusText(
-        `Loaded "${decoded.name}" (${decoded.sampleRate.toLocaleString('en-US')} Hz, ${decoded.durationSec.toFixed(2)}s).`
-      );
+      setStatusText(`Audio dimuat: ${audio.name} (${audio.sampleRate} Hz)`);
     } catch (err) {
-      setLastStatusText(err instanceof Error ? err.message : 'Failed to decode uploaded audio.');
+      setStatusText(err instanceof Error ? err.message : 'Gagal membaca berkas audio.');
     }
   };
 
   const handleUploadReference = async (file: File) => {
     try {
-      const decoded = await decodeAudioFile(file);
-      setReferenceAudio(decoded);
-      setResults([]);
-      setLastStatusText(`Loaded aligned reference "${decoded.name}".`);
+      const { audio } = await uploadAudioAsset(file);
+      setReferenceAudio(audio);
+      setAudioResults([]);
+      setStatusText(`Referensi bersih dimuat: ${audio.name}`);
     } catch (err) {
-      setLastStatusText(err instanceof Error ? err.message : 'Failed to decode reference audio.');
+      setStatusText(err instanceof Error ? err.message : 'Gagal membaca referensi bersih.');
     }
   };
 
   const handleSelectScenario = (next: DataScenario) => {
     setScenario(next);
-    setResults([]);
+    setAudioResults([]);
     if (next === 'A') {
       const pair = buildScenarioAPair(syntheticNoiseKind, syntheticSnrDb, cleanBaseAudio);
       setNoisyAudio(pair.noisy);
       setReferenceAudio(pair.cleanReference);
       setIsLiveMicSource(false);
       syncSampleRateConfigs(pair.noisy.sampleRate);
-      setLastStatusText(
-        `Scenario A selected (${syntheticNoiseKind === 'white' ? 'White noise' : '50 Hz hum'}, ${syntheticSnrDb} dB).`
-      );
+      setStatusText(`Skenario A (DEMO DATA · ${syntheticNoiseKind}, ${syntheticSnrDb} dB)`);
     } else if (next === 'B') {
+      if (noisyAudio?.isDemoData) {
+        const sampleB = buildScenarioBDemoSignal(noiseSegmentSec);
+        setNoisyAudio(sampleB);
+        syncSampleRateConfigs(sampleB.sampleRate);
+      }
       setReferenceAudio(null);
-      setLastStatusText(
-        `Scenario B selected (No clean reference; initial ${noiseSegmentSec.toFixed(1)}s noise-only segment).`
-      );
+      setStatusText('Skenario B aktif (tanpa referensi bersih)');
     } else {
-      setLastStatusText('Scenario C selected (Upload aligned reference recording).');
+      setStatusText('Skenario C aktif (unggah dua rekaman terselaraskan)');
     }
   };
 
@@ -373,55 +332,26 @@ export default function App() {
     setNoisyAudio(pair.noisy);
     setReferenceAudio(pair.cleanReference);
     setIsLiveMicSource(false);
-    setResults([]);
+    setAudioResults([]);
     syncSampleRateConfigs(pair.noisy.sampleRate);
-
     if (syntheticNoiseKind === 'hum50') {
       setIirConfig((prev) => ({ ...prev, type: 'bandstop', cutoffHz: 45, cutoffHighHz: 65 }));
       setFirConfig((prev) => ({ ...prev, type: 'highpass', cutoffHz: 100 }));
-    } else {
-      setFirConfig((prev) => ({ ...prev, type: 'lowpass', cutoffHz: 1200 }));
-      setIirConfig((prev) => ({ ...prev, type: 'bandpass', cutoffHz: 120, cutoffHighHz: 1400 }));
     }
-    setLastStatusText(
-      `Generated Scenario A signal (${syntheticNoiseKind === 'white' ? 'White Noise' : '50 Hz Hum'} at ${syntheticSnrDb} dB SNR).`
-    );
+    setStatusText(`Sinyal uji Skenario A diterapkan (${syntheticNoiseKind}, ${syntheticSnrDb} dB).`);
   };
 
-  const handleLoadScenarioBSample = () => {
-    const sampleB = buildScenarioBDemoSignal(noiseSegmentSec);
-    setNoisyAudio(sampleB);
-    setReferenceAudio(null);
-    setIsLiveMicSource(false);
-    setResults([]);
-    syncSampleRateConfigs(sampleB.sampleRate);
-    setLastStatusText(
-      `Loaded Scenario B sample (${noiseSegmentSec.toFixed(1)}s initial noise-only segment).`
-    );
-  };
-
-  const handleRunComparison = () => {
+  const handleRunAudioProcessing = async () => {
     if (!noisyAudio) return;
     setIsRunningComparison(true);
-    setLastStatusText('Running block-level comparison across FIR, IIR, and Spectral Subtraction…');
+    setStatusText('Memproses FIR, IIR Butterworth, dan Spectral Subtraction…');
 
     requestAnimationFrame(() => {
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
-          let effectiveReference = referenceAudio;
-          if (scenario === 'C' && referenceAudio && alignmentOffsetSamples !== 0) {
-            const src = referenceAudio.samples;
-            const shifted = new Float32Array(src.length);
-            for (let i = 0; i < src.length; i++) {
-              const srcIdx = i - alignmentOffsetSamples;
-              shifted[i] = srcIdx >= 0 && srcIdx < src.length ? src[srcIdx] : 0;
-            }
-            effectiveReference = { ...referenceAudio, samples: shifted };
-          }
-
-          const out = runThreeMethodComparison({
+          const { results } = await processAudioNoiseReduction({
             noisyAudio,
-            referenceAudio: effectiveReference,
+            referenceAudio,
             scenario,
             noiseSegmentSec,
             isLiveMicSource,
@@ -430,323 +360,74 @@ export default function App() {
             iirConfig,
             spectralConfig,
           });
-          setResults(out);
-
-          // Log run in session history
-          const validSnr = out.filter((r) => r.outputSnrDb !== null);
-          const best =
-            validSnr.length > 0
-              ? validSnr.reduce((a, b) =>
-                  (b.outputSnrDb ?? -Infinity) > (a.outputSnrDb ?? -Infinity) ? b : a
-                )
-              : null;
-
-          const entry: SessionRunEntry = {
-            id: `RUN-${String(sessionHistory.length + 1).padStart(3, '0')}`,
-            timestamp: new Date().toISOString(),
-            datasetName: noisyAudio.name,
-            scenario,
-            blockSize,
-            sampleRate: noisyAudio.sampleRate,
-            bestSnrMethod: best
-              ? best.methodId === 'fir'
-                ? 'FIR Filter'
-                : best.methodId === 'iir'
-                  ? 'IIR Butterworth'
-                  : 'Spectral Subtraction'
-              : 'Unreferenced',
-            bestOutputSnrDb: best ? best.outputSnrDb : null,
-            snrIsEstimate: best ? best.snrIsEstimate : false,
-            summaryRows: out.map((r) => ({
-              methodLabel: r.methodLabel,
-              outputSnrDb: r.outputSnrDb,
-              snrImprovementDb: r.snrImprovementDb,
-              mse: r.mse,
-              rmse: r.rmse,
-              computePerBlockMs: r.computePerBlockMs,
-              status: r.realtimeStatus,
-            })),
-          };
-          setSessionHistory((prev) => [entry, ...prev]);
-
-          setLastStatusText(
-            `Completed comparison on ${noisyAudio.name} (${blockSize} samples/block).`
-          );
+          setAudioResults(results);
+          setStatusText(`Selesai memproses ${noisyAudio.name} (3 metode).`);
         } catch (err) {
-          setLastStatusText(
-            err instanceof Error ? err.message : 'Error during 3-method comparison.'
-          );
+          setStatusText(err instanceof Error ? err.message : 'Galat saat memproses audio.');
         } finally {
           setIsRunningComparison(false);
         }
-      }, 18);
+      }, 15);
     });
   };
 
-  const applyDefaultPreferences = () => {
-    setBlockSize(preferences.defaultBlockSize);
-    setFirConfig((prev) => ({
-      ...prev,
-      order: preferences.defaultFirOrder,
-      sampleRate: noisyAudio?.sampleRate ?? preferences.defaultSampleRate,
-    }));
-    setIirConfig((prev) => ({
-      ...prev,
-      order: preferences.defaultIirOrder,
-      sampleRate: noisyAudio?.sampleRate ?? preferences.defaultSampleRate,
-    }));
-    setSpectralConfig((prev) => ({
-      ...prev,
-      frameSize: preferences.defaultFrameSize,
-      overlapRatio: preferences.defaultOverlapRatio,
-    }));
-  };
-
-  const activeSampleRate = noisyAudio?.sampleRate ?? preferences.defaultSampleRate;
-  const blockLatencyMs = (blockSize / activeSampleRate) * 1000;
-  const bestResult =
-    results.length > 0
-      ? results.reduce((a, b) =>
-          (b.outputSnrDb ?? -Infinity) > (a.outputSnrDb ?? -Infinity) ? b : a
-        )
-      : null;
-
-  const meta = NAV_META[activeNav];
+  const meta = PAGE_META[activePage];
 
   return (
     <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text-primary)]">
-      {/* LEFT SIDEBAR */}
-      <NavigationSidebar
-        activeNav={activeNav}
-        onSelectNav={setActiveNav}
+      <Sidebar
+        activePage={activePage}
+        onSelectPage={setActivePage}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        isRecording={isRecording}
-        isRunningComparison={isRunningComparison}
-        isLiveMicSource={isLiveMicSource}
-        hasAudio={Boolean(noisyAudio)}
-        blockSize={blockSize}
       />
 
-      {/* RIGHT WORKSPACE COLUMN */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* COMPACT TOP HEADER */}
-        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--panel)] px-4 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="rounded-[2px] border border-[var(--border)] p-1.5 text-[var(--text-primary)] lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" strokeWidth={1.6} />
-            </button>
+        <TopHeader
+          activePage={activePage}
+          pageTitle={meta.title}
+          breadcrumb={meta.breadcrumb}
+          processingStatus={statusText}
+          isProcessing={isRunningComparison || isRecording}
+          appMode={appMode}
+          onChangeMode={setAppMode}
+          isDark={isDark}
+          onToggleTheme={() => setIsDark((d) => !d)}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
 
-            <div className="flex min-w-0 items-baseline gap-2.5">
-              <h1 className="truncate text-[16px] font-semibold text-[var(--text-primary)]">
-                {meta.title}
-              </h1>
-              <span className="hidden font-mono text-[11px] text-[var(--text-secondary)] sm:inline">
-                {meta.group} / {meta.title}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-3 text-[11.5px]">
-            <div className="hidden items-center gap-1.5 rounded-[2px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 font-mono md:flex">
-              <span className="text-[var(--text-secondary)]">Dataset:</span>
-              <span className="max-w-[180px] truncate text-[var(--text-primary)]">
-                {noisyAudio ? noisyAudio.name : 'None'}
-              </span>
-            </div>
-
-            <div className="hidden items-center gap-1.5 font-mono text-[11px] sm:flex">
-              <span className="text-[var(--text-secondary)]">Status:</span>
-              <span
-                className={
-                  isRecording
-                    ? 'font-medium text-[var(--error)]'
-                    : isRunningComparison
-                      ? 'font-medium text-[var(--accent)]'
-                      : 'font-medium text-[var(--success)]'
-                }
-              >
-                {isRecording ? 'Recording' : isRunningComparison ? 'Running' : 'Idle'}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveNav('general-settings')}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
-              aria-label="Open Settings"
-              title="Settings"
-            >
-              <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
-            </button>
-          </div>
-        </header>
-
-        {/* MAIN WORKSPACE VIEWPORT */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 p-4 sm:p-5">
-          {/* OVERVIEW WORKSPACE */}
-          {activeNav === 'overview' && (
-            <>
-              {/* Page Title & Guided Workflow Strip */}
-              <div className="flex flex-col gap-3 rounded-[4px] border border-[var(--border)] bg-[var(--panel)] p-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h2 className="text-[24px] font-semibold leading-tight text-[var(--text-primary)]">
-                    DSP Noise Reduction Workbench
-                  </h2>
-                  <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
-                    Comparative laboratory evaluation of FIR Filter, IIR Butterworth, and Spectral Subtraction.
-                  </p>
-                </div>
-
-                {/* Guided Workflow Sequence */}
-                <div className="flex flex-wrap items-center gap-1 font-mono text-[10.5px]">
-                  {(
-                    [
-                      { label: 'INPUT', target: 'audio-input' },
-                      { label: 'CONFIGURE', target: 'method-comparison' },
-                      { label: 'PROCESS', target: 'method-comparison' },
-                      { label: 'ANALYZE', target: 'signal-analysis' },
-                      { label: 'COMPARE', target: 'evaluation-metrics' },
-                      { label: 'EXPORT', target: 'audio-playback' },
-                    ] as const
-                  ).map((step, idx) => (
-                    <React.Fragment key={step.label}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav(step.target)}
-                        className="rounded-[2px] border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[var(--text-primary)] hover:border-[var(--accent)]"
-                      >
-                        {step.label}
-                      </button>
-                      {idx < 5 && (
-                        <span className="text-[var(--text-secondary)]" aria-hidden="true">
-                          →
-                        </span>
-                      )}
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
-
-              {/* Large Numerical Indicators Row */}
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div className="rounded-[4px] border border-[var(--border)] bg-[var(--panel)] px-4 py-3">
-                  <div className="text-[11px] text-[var(--text-secondary)]">Sampling Rate</div>
-                  <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--text-primary)]">
-                    {noisyAudio ? `${noisyAudio.sampleRate.toLocaleString('en-US')} Hz` : '—'}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                    Scenario {scenario} · {isLiveMicSource ? 'Live Mic' : 'PCM Buffer'}
-                  </div>
-                </div>
-
-                <div className="rounded-[4px] border border-[var(--border)] bg-[var(--panel)] px-4 py-3">
-                  <div className="text-[11px] text-[var(--text-secondary)]">Signal Duration</div>
-                  <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--text-primary)]">
-                    {noisyAudio ? `${noisyAudio.durationSec.toFixed(2)} s` : '—'}
-                  </div>
-                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-                    {noisyAudio ? `${noisyAudio.samples.length.toLocaleString('en-US')} samples` : 'No data'}
-                  </div>
-                </div>
-
-                <div className="rounded-[4px] border border-[var(--border)] bg-[var(--panel)] px-4 py-3">
-                  <div className="text-[11px] text-[var(--text-secondary)]">Block Latency</div>
-                  <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--text-primary)]">
-                    {blockLatencyMs.toFixed(2)} ms
-                  </div>
-                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
-                    {blockSize} samples / block
-                  </div>
-                </div>
-
-                <div className="rounded-[4px] border border-[var(--border)] bg-[var(--panel)] px-4 py-3">
-                  <div className="text-[11px] text-[var(--text-secondary)]">
-                    Best Output SNR {scenario === 'B' ? '(Estimated)' : ''}
-                  </div>
-                  <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--signal-denoised)]">
-                    {bestResult && bestResult.outputSnrDb !== null
-                      ? `${bestResult.outputSnrDb.toFixed(preferences.numericalPrecision)} dB`
-                      : 'Pending'}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                    {bestResult
-                      ? bestResult.methodId === 'fir'
-                        ? 'FIR Filter'
-                        : bestResult.methodId === 'iir'
-                          ? 'IIR Butterworth'
-                          : 'Spectral Subtraction'
-                      : 'Run comparison to compute'}
-                  </div>
-                </div>
-              </div>
-
-              {/* 1. Signal Monitor + 2. Frequency Analysis */}
-              <SignalMonitorSection
-                noisyAudio={noisyAudio}
-                referenceAudio={referenceAudio}
-                results={results}
-                isRecording={isRecording}
-                liveTimeDomain={liveTimeDomain}
-                liveFftDb={liveFftDb}
-                playbackTimeSec={playbackTimeSec}
-                preferences={preferences}
-              />
-
-              {/* Method Configuration & RUN COMPARISON */}
-              <MethodConfigPanel
-                activeAudio={noisyAudio}
-                activeMethodTab={activeMethodTab}
-                firConfig={firConfig}
-                iirConfig={iirConfig}
-                spectralConfig={spectralConfig}
-                blockSize={blockSize}
-                isRecording={isRecording}
-                isRunningComparison={isRunningComparison}
-                lastStatusText={lastStatusText}
-                onChangeMethodTab={setActiveMethodTab}
-                onUpdateFir={(patch) => setFirConfig((prev) => ({ ...prev, ...patch }))}
-                onUpdateIir={(patch) => setIirConfig((prev) => ({ ...prev, ...patch }))}
-                onUpdateSpectral={(patch) => setSpectralConfig((prev) => ({ ...prev, ...patch }))}
-                onChangeBlockSize={setBlockSize}
-                onRunComparison={handleRunComparison}
-              />
-
-              {/* 4. Quantitative Evaluation + Audio Output + Export */}
-              <EvaluationAndOutputSection
-                noisyAudio={noisyAudio}
-                referenceAudio={referenceAudio}
-                results={results}
-                scenario={scenario}
-                blockSize={blockSize}
-                firConfig={firConfig}
-                iirConfig={iirConfig}
-                preferences={preferences}
-                onPlaybackProgress={setPlaybackTimeSec}
-              />
-            </>
+        <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-6 p-4 sm:p-6">
+          {activePage === 'overview' && (
+            <Overview
+              noisyAudio={noisyAudio}
+              eegDataset={eegDataset}
+              audioResults={audioResults}
+              appMode={appMode}
+              isLiveMicSource={isLiveMicSource}
+              onNavigate={setActivePage}
+            />
           )}
 
-          {/* AUDIO INPUT */}
-          {activeNav === 'audio-input' && (
-            <AudioInputSection
-              activeAudio={noisyAudio}
+          {activePage === 'audio' && (
+            <AudioProcessing
+              noisyAudio={noisyAudio}
               referenceAudio={referenceAudio}
-              isRecording={isRecording}
-              recordingDurationSec={recordingDurationSec}
-              micLevelDb={micLevelDb}
-              micLevelPct={micLevelPct}
-              micPermission={micPermission}
+              results={audioResults}
+              activeMethod={activeAudioMethod}
+              onChangeActiveMethod={setActiveAudioMethod}
               scenario={scenario}
               syntheticNoiseKind={syntheticNoiseKind}
               syntheticSnrDb={syntheticSnrDb}
               noiseSegmentSec={noiseSegmentSec}
-              alignmentOffsetSamples={alignmentOffsetSamples}
+              isRecording={isRecording}
+              recordingDurationSec={recordingDurationSec}
+              micLevelDb={micLevelDb}
+              micLevelPct={micLevelPct}
+              isRunningComparison={isRunningComparison}
+              firConfig={firConfig}
+              iirConfig={iirConfig}
+              spectralConfig={spectralConfig}
+              isDark={isDark}
               onStartRecording={handleStartRecording}
               onStopRecording={handleStopRecording}
               onUploadNoisy={handleUploadNoisy}
@@ -756,184 +437,104 @@ export default function App() {
               onChangeSyntheticSnr={setSyntheticSnrDb}
               onApplyScenarioA={handleApplyScenarioA}
               onChangeNoiseSegmentSec={setNoiseSegmentSec}
-              onLoadScenarioBSample={handleLoadScenarioBSample}
-              onChangeAlignmentOffset={setAlignmentOffsetSamples}
+              onUpdateFir={(patch) => setFirConfig((prev) => ({ ...prev, ...patch }))}
+              onUpdateIir={(patch) => setIirConfig((prev) => ({ ...prev, ...patch }))}
+              onUpdateSpectral={(patch) => setSpectralConfig((prev) => ({ ...prev, ...patch }))}
+              onRunProcessing={handleRunAudioProcessing}
             />
           )}
 
-          {/* SIGNAL ANALYSIS */}
-          {activeNav === 'signal-analysis' && (
-            <SignalMonitorSection
-              noisyAudio={noisyAudio}
-              referenceAudio={referenceAudio}
-              results={results}
-              isRecording={isRecording}
-              liveTimeDomain={liveTimeDomain}
-              liveFftDb={liveFftDb}
-              playbackTimeSec={playbackTimeSec}
-              preferences={preferences}
-              showFrequencyPanels
-            />
-          )}
-
-          {/* METHOD COMPARISON */}
-          {activeNav === 'method-comparison' && (
-            <>
-              <MethodConfigPanel
-                activeAudio={noisyAudio}
-                activeMethodTab={activeMethodTab}
-                firConfig={firConfig}
-                iirConfig={iirConfig}
-                spectralConfig={spectralConfig}
-                blockSize={blockSize}
-                isRecording={isRecording}
-                isRunningComparison={isRunningComparison}
-                lastStatusText={lastStatusText}
-                onChangeMethodTab={setActiveMethodTab}
-                onUpdateFir={(patch) => setFirConfig((prev) => ({ ...prev, ...patch }))}
-                onUpdateIir={(patch) => setIirConfig((prev) => ({ ...prev, ...patch }))}
-                onUpdateSpectral={(patch) => setSpectralConfig((prev) => ({ ...prev, ...patch }))}
-                onChangeBlockSize={setBlockSize}
-                onRunComparison={handleRunComparison}
-              />
-
-              <SignalMonitorSection
-                noisyAudio={noisyAudio}
-                referenceAudio={referenceAudio}
-                results={results}
-                isRecording={isRecording}
-                liveTimeDomain={liveTimeDomain}
-                liveFftDb={liveFftDb}
-                playbackTimeSec={playbackTimeSec}
-                preferences={preferences}
-                showFrequencyPanels={false}
-              />
-
-              <EvaluationAndOutputSection
-                noisyAudio={noisyAudio}
-                referenceAudio={referenceAudio}
-                results={results}
-                scenario={scenario}
-                blockSize={blockSize}
-                firConfig={firConfig}
-                iirConfig={iirConfig}
-                preferences={preferences}
-                onPlaybackProgress={setPlaybackTimeSec}
-                showPlayers={false}
-                showExports={false}
-              />
-            </>
-          )}
-
-          {/* FILTER LABORATORY */}
-          {activeNav === 'filter-lab' && (
-            <FilterLabSection
-              firConfig={firConfig}
-              iirConfig={iirConfig}
-              sampleRate={activeSampleRate}
-              preferences={preferences}
-            />
-          )}
-
-          {/* EVALUATION METRICS */}
-          {activeNav === 'evaluation-metrics' && (
-            <EvaluationAndOutputSection
-              noisyAudio={noisyAudio}
-              referenceAudio={referenceAudio}
-              results={results}
-              scenario={scenario}
-              blockSize={blockSize}
-              firConfig={firConfig}
-              iirConfig={iirConfig}
-              preferences={preferences}
-              onPlaybackProgress={setPlaybackTimeSec}
-              showPlayers={false}
-            />
-          )}
-
-          {/* AUDIO PLAYBACK */}
-          {activeNav === 'audio-playback' && (
-            <>
-              <EvaluationAndOutputSection
-                noisyAudio={noisyAudio}
-                referenceAudio={referenceAudio}
-                results={results}
-                scenario={scenario}
-                blockSize={blockSize}
-                firConfig={firConfig}
-                iirConfig={iirConfig}
-                preferences={preferences}
-                onPlaybackProgress={setPlaybackTimeSec}
-                showTable={false}
-              />
-              <SignalMonitorSection
-                noisyAudio={noisyAudio}
-                referenceAudio={referenceAudio}
-                results={results}
-                isRecording={isRecording}
-                liveTimeDomain={liveTimeDomain}
-                liveFftDb={liveFftDb}
-                playbackTimeSec={playbackTimeSec}
-                preferences={preferences}
-                showFrequencyPanels={false}
-              />
-            </>
-          )}
-
-          {/* EEG SIGNAL ANALYSIS (OFFLINE) */}
-          {activeNav === 'eeg-analysis' && (
-            <EegAnalysisSection
+          {activePage === 'eeg' && (
+            <EEGAnalysis
               dataset={eegDataset}
               eegOutput={eegOutput}
-              eegHistoryRows={eegHistoryRows}
-              preferences={preferences}
+              focusChannel={eegFocusChannel}
+              filterConfig={eegFilterConfig}
+              isDark={isDark}
+              onSelectFocusChannel={setEegFocusChannel}
+              onUpdateFilterConfig={(patch) =>
+                setEegFilterConfig((prev) => ({ ...prev, ...patch }))
+              }
               onLoadDataset={(ds) => {
                 setEegDataset(ds);
                 setEegOutput(null);
-                setEegHistoryRows([]);
-                setLastStatusText(
-                  `Loaded offline EEG dataset "${ds.name}" (${ds.channelNames.length} ch, ${ds.samplingRateHz} Hz).`
-                );
+                setEegFocusChannel(ds.channelNames[0] ?? '');
+                setStatusText(`Dataset EEG dimuat: ${ds.name} (${ds.samplingRateHz} Hz)`);
               }}
-              onProcessedOutput={(out, rows) => {
+              onProcessedOutput={(out) => {
                 setEegOutput(out);
-                setEegHistoryRows((prev) => [...rows, ...prev]);
-                setLastStatusText(
-                  `Completed offline EEG filtering on ${rows.length} channel(s).`
+                setStatusText(`Analisis EEG offline selesai (${out.evaluationRows.length} kanal).`);
+              }}
+            />
+          )}
+
+          {activePage === 'relationship' && (
+            <AudioEEGRelationship
+              noisyAudio={noisyAudio}
+              audioResults={audioResults}
+              eegDataset={eegDataset}
+              relationshipResult={relationshipResult}
+              isDark={isDark}
+              onResultComputed={(res) => {
+                setRelationshipResult(res);
+                setStatusText(
+                  `Relasi Audio–EEG dihitung (r puncak = ${res.peakCorrelation.toFixed(3)}, lag ${res.peakLagMs.toFixed(1)} ms).`
                 );
               }}
             />
           )}
 
-          {/* CROSS-DOMAIN COMPARISON */}
-          {activeNav === 'cross-domain' && (
-            <CrossDomainSection
-              audioDataset={noisyAudio}
-              audioScenario={scenario}
-              audioResults={results}
-              audioBlockSize={blockSize}
-              eegDataset={eegDataset}
-              eegRows={eegHistoryRows}
+          {activePage === 'lab' && (
+            <SignalLaboratory
+              params={labParams}
+              isDark={isDark}
+              onUpdateParams={(patch) => setLabParams((prev) => ({ ...prev, ...patch }))}
             />
           )}
 
-          {/* EXPERIMENT HISTORY */}
-          {activeNav === 'experiment-history' && (
-            <ExperimentHistorySection
-              runs={sessionHistory}
-              onClearHistory={() => setSessionHistory([])}
+          {activePage === 'evaluation' && (
+            <PerformanceEvaluation
+              noisyAudio={noisyAudio}
+              referenceAudio={referenceAudio}
+              scenario={scenario}
+              blockSize={blockSize}
+              results={audioResults}
+              isRunning={isRunningComparison}
+              isDark={isDark}
+              onRunComparison={handleRunAudioProcessing}
             />
           )}
 
-          {/* GENERAL & PROCESSING SETTINGS */}
-          {(activeNav === 'general-settings' || activeNav === 'processing-settings') && (
-            <SettingsSection
-              mode={activeNav === 'general-settings' ? 'general' : 'processing'}
-              preferences={preferences}
-              onUpdatePreferences={(patch) =>
-                setPreferences((prev) => ({ ...prev, ...patch }))
-              }
-              onApplyDefaultsToWorkspace={applyDefaultPreferences}
+          {activePage === 'docs' && <Documentation />}
+
+          {/* TWO APPLICATION MODES: INTERPRETATION MODE vs CODE MODE */}
+          {appMode === 'interpretation' ? (
+            <InterpretationPanel
+              context={{
+                activePage,
+                activeAudioMethod,
+                noisyAudio,
+                referenceAudio,
+                audioResults,
+                firConfig,
+                iirConfig,
+                eegDataset,
+                eegOutput,
+                eegFocusChannel: eegFocusChannel || eegDataset?.channelNames[0] || 'O1',
+                relationshipResult,
+                labParams,
+              }}
+            />
+          ) : (
+            <CodeModePanel
+              activePage={activePage}
+              activeAudioMethod={activeAudioMethod}
+              sampleRate={noisyAudio?.sampleRate ?? 16000}
+              firConfig={firConfig}
+              iirConfig={iirConfig}
+              eegFilterConfig={eegFilterConfig}
+              eegChannel={eegFocusChannel || eegDataset?.channelNames[0] || 'O1'}
+              labParams={labParams}
             />
           )}
         </main>

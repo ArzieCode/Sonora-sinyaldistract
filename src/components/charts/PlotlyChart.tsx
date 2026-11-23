@@ -8,6 +8,7 @@ interface PlotlyChartProps {
   className?: string;
   height?: number;
   showGrid?: boolean;
+  isDark?: boolean;
 }
 
 export const PlotlyChart: React.FC<PlotlyChartProps> = ({
@@ -15,8 +16,9 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
   layout = {},
   config = {},
   className = '',
-  height = 240,
+  height = 250,
   showGrid = true,
+  isDark = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -24,24 +26,31 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     const el = containerRef.current;
     if (!el) return;
 
+    const bg = isDark ? '#1B1C20' : '#FFFFFF';
+    const textPrimary = isDark ? '#F5F5F7' : '#1D1D1F';
+    const textSecondary = isDark ? '#98989F' : '#86868B';
+    const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(29,29,31,0.07)';
+    const borderColor = isDark ? '#2E3038' : '#D2D2D7';
+
     const baseAxis = {
       showgrid: showGrid,
-      gridcolor: '#E7E2D7',
-      zerolinecolor: '#C7C1B4',
-      linecolor: '#D8D3C7',
-      mirror: true,
-      tickfont: { family: '"IBM Plex Mono", monospace', size: 10, color: '#6A6F75' },
+      gridcolor: gridColor,
+      zerolinecolor: borderColor,
+      linecolor: borderColor,
+      mirror: false,
+      tickfont: { family: '"IBM Plex Mono", monospace', size: 10.5, color: textSecondary },
+      title: { font: { family: '"Plus Jakarta Sans", sans-serif', size: 11, color: textSecondary } },
     };
 
     const mergedLayout: Partial<Plotly.Layout> = {
-      paper_bgcolor: '#FBFAF6',
-      plot_bgcolor: '#FBFAF6',
+      paper_bgcolor: bg,
+      plot_bgcolor: bg,
       font: {
-        family: '"IBM Plex Sans", system-ui, sans-serif',
-        color: '#1E2226',
-        size: 11,
+        family: '"Plus Jakarta Sans", -apple-system, sans-serif',
+        color: textPrimary,
+        size: 11.5,
       },
-      margin: { l: 56, r: 18, t: 26, b: 42 },
+      margin: { l: 54, r: 18, t: 28, b: 42 },
       height,
       autosize: true,
       xaxis: { ...baseAxis, ...layout.xaxis },
@@ -52,14 +61,14 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
         y: 1.02,
         xanchor: 'right',
         x: 1,
-        font: { family: '"IBM Plex Sans", sans-serif', size: 10.5, color: '#1E2226' },
-        bgcolor: 'rgba(251, 250, 246, 0.9)',
+        font: { family: '"Plus Jakarta Sans", sans-serif', size: 11, color: textPrimary },
+        bgcolor: 'transparent',
         ...layout.legend,
       },
       hoverlabel: {
-        bgcolor: '#FBFAF6',
-        bordercolor: '#1E2226',
-        font: { family: '"IBM Plex Mono", monospace', size: 11, color: '#1E2226' },
+        bgcolor: bg,
+        bordercolor: borderColor,
+        font: { family: '"IBM Plex Mono", monospace', size: 11, color: textPrimary },
       },
       ...layout,
     };
@@ -79,22 +88,18 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     };
 
     Plotly.react(el, data, mergedLayout, mergedConfig);
-  }, [data, layout, config, height, showGrid]);
+  }, [data, layout, config, height, showGrid, isDark]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
-      if (el) {
-        Plotly.Plots.resize(el);
-      }
+      if (el) Plotly.Plots.resize(el);
     });
     observer.observe(el);
     return () => {
       observer.disconnect();
-      if (el) {
-        Plotly.purge(el);
-      }
+      if (el) Plotly.purge(el);
     };
   }, []);
 
