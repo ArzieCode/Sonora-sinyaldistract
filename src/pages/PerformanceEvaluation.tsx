@@ -1,6 +1,7 @@
 import React from 'react';
 import { Download, Play } from 'lucide-react';
 import { PlotlyChart } from '../components/charts/PlotlyChart';
+import { ProvNumber } from '../components/provenance/ProvNumber';
 import { MethodComparisonResult } from '../dsp/blockProcessor';
 import { DataScenario } from '../dsp/scenarios';
 import { AudioSignalData } from '../types/sonora';
@@ -54,9 +55,14 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
               Evaluasi Performa Reduksi Noise Audio
             </h2>
             <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
-              {noisyAudio
-                ? `Berkas aktif: ${noisyAudio.name} · Skenario ${scenario}${noisyAudio.isDemoData ? ' (DEMO DATA)' : ''}`
-                : 'Belum ada audio dimuat'}
+              {noisyAudio ? (
+                <>
+                  Berkas aktif: <span data-prov-ignore="true">{noisyAudio.name}</span> · Skenario {scenario}
+                  {noisyAudio.isDemoData ? ' (DEMO DATA)' : ''}
+                </>
+              ) : (
+                'Belum ada audio dimuat'
+              )}
             </p>
           </div>
 
@@ -138,7 +144,13 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
                     Belum ada hasil perbandingan. Klik &ldquo;Hitung Ulang Evaluasi&rdquo; untuk mengukur keempat jalur pembanding.
                   </td>
                 </tr>
-              ) : (
+              ) : (() => {
+                const snrKind = noisyAudio?.isDemoData ? 'DEMO' : 'Dihitung';
+                const missingRefReason =
+                  scenario === 'B'
+                    ? 'Tidak tersedia pada Skenario B tanpa sinyal referensi bersih'
+                    : 'Referensi bersih belum diunggah';
+                return (
                 <>
                   {/* Original Noisy Audio baseline row */}
                   <tr>
@@ -146,15 +158,37 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
                       Audio Asli (Bising)
                     </td>
                     <td className="px-3 py-3 text-right">
-                      {results[0].inputSnrDb !== null
-                        ? results[0].inputSnrDb.toFixed(2)
-                        : 'Tidak Tersedia'}
+                      {results[0].inputSnrDb !== null ? (
+                        <ProvNumber id="eval.baseline.input_snr_db" kind={snrKind}>
+                          {results[0].inputSnrDb.toFixed(2)}
+                        </ProvNumber>
+                      ) : (
+                        <ProvNumber
+                          id="eval.baseline.input_snr_db"
+                          kind="Parameter"
+                          missingReason={missingRefReason}
+                        >
+                          –
+                        </ProvNumber>
+                      )}
                     </td>
-                    <td className="px-3 py-3 text-right text-[var(--text-secondary)]">0.00</td>
+                    <td className="px-3 py-3 text-right text-[var(--text-secondary)]">
+                      <ProvNumber id="eval.baseline.input_snr_db" kind="Parameter" compact>
+                        0.00
+                      </ProvNumber>
+                    </td>
                     <td className="px-3 py-3 text-right text-[var(--text-secondary)]">Baseline</td>
                     <td className="px-3 py-3 text-right text-[var(--text-secondary)]">Baseline</td>
-                    <td className="px-3 py-3 text-right">0.000</td>
-                    <td className="pl-3 py-3 text-right">0.0000</td>
+                    <td className="px-3 py-3 text-right">
+                      <ProvNumber id="eval.methods.count" kind="Parameter" compact>
+                        0.000
+                      </ProvNumber>
+                    </td>
+                    <td className="pl-3 py-3 text-right">
+                      <ProvNumber id="eval.methods.count" kind="Parameter" compact>
+                        0.0000
+                      </ProvNumber>
+                    </td>
                   </tr>
 
                   {results.map((r, idx) => {
@@ -165,32 +199,91 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
                           {r.methodLabel}
                         </td>
                         <td className="px-3 py-3 text-right font-semibold text-[var(--accent)]">
-                          {r.outputSnrDb !== null ? r.outputSnrDb.toFixed(2) : 'Tidak Tersedia'}
+                          {r.outputSnrDb !== null ? (
+                            <ProvNumber id={`eval.${r.methodId}.output_snr_db`} kind={snrKind}>
+                              {r.outputSnrDb.toFixed(2)}
+                            </ProvNumber>
+                          ) : (
+                            <ProvNumber
+                              id={`eval.${r.methodId}.output_snr_db`}
+                              kind="Parameter"
+                              missingReason={missingRefReason}
+                            >
+                              –
+                            </ProvNumber>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-right">
-                          {r.snrImprovementDb !== null
-                            ? `${r.snrImprovementDb >= 0 ? '+' : ''}${r.snrImprovementDb.toFixed(2)}`
-                            : 'Tidak Tersedia'}
+                          {r.snrImprovementDb !== null ? (
+                            <ProvNumber id={`eval.${r.methodId}.snr_improvement_db`} kind={snrKind}>
+                              {`${r.snrImprovementDb >= 0 ? '+' : ''}${r.snrImprovementDb.toFixed(2)}`}
+                            </ProvNumber>
+                          ) : (
+                            <ProvNumber
+                              id={`eval.${r.methodId}.snr_improvement_db`}
+                              kind="Parameter"
+                              missingReason={missingRefReason}
+                            >
+                              –
+                            </ProvNumber>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-right">
-                          {r.mse !== null ? r.mse.toExponential(3) : 'Tidak Tersedia'}
+                          {r.mse !== null ? (
+                            <ProvNumber id={`eval.${r.methodId}.mse`} kind={snrKind}>
+                              {r.mse.toExponential(3)}
+                            </ProvNumber>
+                          ) : (
+                            <ProvNumber
+                              id={`eval.${r.methodId}.mse`}
+                              kind="Parameter"
+                              missingReason={missingRefReason}
+                            >
+                              –
+                            </ProvNumber>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-right">
-                          {r.rmse !== null ? r.rmse.toFixed(5) : 'Tidak Tersedia'}
+                          {r.rmse !== null ? (
+                            <ProvNumber id={`eval.${r.methodId}.rmse`} kind={snrKind}>
+                              {r.rmse.toFixed(5)}
+                            </ProvNumber>
+                          ) : (
+                            <ProvNumber
+                              id={`eval.${r.methodId}.rmse`}
+                              kind="Parameter"
+                              missingReason={missingRefReason}
+                            >
+                              –
+                            </ProvNumber>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-right">
-                          {r.computePerBlockMs.toFixed(3)} / {r.blockLatencyMs.toFixed(1)}
+                          <span className="inline-flex items-center gap-1">
+                            <ProvNumber id={`eval.${r.methodId}.compute_ms`} kind="Dihitung" compact>
+                              {r.computePerBlockMs.toFixed(3)}
+                            </ProvNumber>
+                            <span>/</span>
+                            <ProvNumber id={`eval.${r.methodId}.block_latency_ms`} kind="Dihitung" compact>
+                              {r.blockLatencyMs.toFixed(1)}
+                            </ProvNumber>
+                          </span>
                         </td>
                         <td className="pl-3 py-3 text-right">
-                          <span className={rtf < 1 ? 'text-[var(--success)]' : 'text-[var(--error)]'}>
+                          <ProvNumber
+                            id={`eval.${r.methodId}.rtf`}
+                            kind="Dihitung"
+                            className={rtf < 1 ? 'text-[var(--success)]' : 'text-[var(--error)]'}
+                          >
                             {rtf.toFixed(4)}
-                          </span>
+                          </ProvNumber>
                         </td>
                       </tr>
                     );
                   })}
                 </>
-              )}
+                );
+              })()}
             </tbody>
           </table>
         </div>
@@ -231,7 +324,11 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
               Real-Time Factor (RTF = Waktu Proses / Durasi Blok)
             </h3>
             <p className="mb-1 text-[12px] text-[var(--text-secondary)]">
-              Nilai RTF &lt; 1,0 menunjukkan kecepatan eksekusi lebih cepat dari durasi blok waktu nyata.
+              Nilai RTF &lt;{' '}
+              <ProvNumber id={`eval.${results[0]?.methodId ?? 'fir'}.rtf`} kind="Rujukan" compact>
+                1,0
+              </ProvNumber>{' '}
+              menunjukkan kecepatan eksekusi lebih cepat dari durasi blok waktu nyata.
             </p>
             <PlotlyChart
               isDark={isDark}

@@ -1,12 +1,15 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Play, Upload } from 'lucide-react';
 import { PlotlyChart } from '../components/charts/PlotlyChart';
+import { ProvNumber } from '../components/provenance/ProvNumber';
+import { useProvenance } from '../context/ProvenanceContext';
 import {
   buildSyntheticEegCalibrationDataset,
   EegDataset,
   EegProcessingOutput,
 } from '../dsp/eegOffline';
 import { computeMagnitudeSpectrum, computeStftSpectrogram } from '../dsp/fft';
+import { buildEegProvenance } from '../dsp/provenance';
 import {
   analyzeEegDataset,
   buildDatasetFromCsvMapping,
@@ -197,11 +200,26 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
     };
   }, [dataset, focusData, startSec]);
 
+  const { registerRecords } = useProvenance();
   const nyquist = dataset ? Math.floor(dataset.samplingRateHz / 2) : 128;
   const processedFocus = eegOutput?.channelResults[activeFocus] ?? null;
 
+  useEffect(() => {
+    const recs = buildEegProvenance(
+      dataset,
+      eegOutput,
+      activeFocus,
+      filterConfig,
+      startSec,
+      endSec
+    );
+    if (recs.length > 0) registerRecords(recs);
+  }, [dataset, eegOutput, activeFocus, filterConfig, startSec, endSec, registerRecords]);
+
   const lineRaw = isDark ? '#98989F' : '#86868B';
   const lineFilt = isDark ? '#4E8EF7' : '#3478F6';
+  const eegDataKind = dataset?.isSyntheticCalibration ? 'DEMO' : 'Terukur';
+  const eegCalcKind = dataset?.isSyntheticCalibration ? 'DEMO' : 'Dihitung';
 
   return (
     <div className="space-y-6">
@@ -296,10 +314,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Konfigurasi Kolom CSV · {csvPreview.filename}
+                  Konfigurasi Kolom CSV · <span data-prov-ignore="true">{csvPreview.filename}</span>
                 </h3>
                 <p className="text-[12px] text-[var(--text-secondary)]">
-                  Terdeteksi {csvPreview.rowCount.toLocaleString('id-ID')} baris sampel. Pilih kolom waktu, kolom kanal EEG, dan frekuensi cuplik (Fs).
+                  Terdeteksi{' '}
+                  <ProvNumber id="eeg.dataset.channels" kind="Terukur" compact>
+                    {csvPreview.rowCount.toLocaleString('id-ID')}
+                  </ProvNumber>{' '}
+                  baris sampel. Pilih kolom waktu, kolom kanal EEG, dan frekuensi cuplik (Fs).
                 </p>
               </div>
               <button
@@ -317,6 +339,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   Kolom Waktu (Opsional)
                 </label>
                 <select
+                  data-prov-ignore="true"
                   value={csvTimeCol}
                   onChange={(e) => setCsvTimeCol(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[13px]"
@@ -331,8 +354,11 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
-                  Frekuensi Cuplik Manual (Hz)
+                <label className="mb-1 flex items-center justify-between text-[12px] font-medium text-[var(--text-secondary)]">
+                  <span>Frekuensi Cuplik Manual (Hz)</span>
+                  <ProvNumber id="param.eeg.default_fs" kind="Parameter" compact>
+                    {csvManualFs} Hz
+                  </ProvNumber>
                 </label>
                 <input
                   type="number"
@@ -345,8 +371,11 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
-                  Kolom Kanal EEG ({csvSelectedCols.length} dipilih)
+                <label className="mb-1 flex items-center justify-between text-[12px] font-medium text-[var(--text-secondary)]">
+                  <span>Kolom Kanal EEG</span>
+                  <ProvNumber id="eeg.dataset.channels" kind="Parameter" compact>
+                    {csvSelectedCols.length} dipilih
+                  </ProvNumber>
                 </label>
                 <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
                   {csvPreview.headers
@@ -383,33 +412,43 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
           <div className="mt-4 space-y-3">
             {dataset.isSyntheticCalibration && (
               <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-2.5 text-[12.5px] text-[var(--text-primary)]">
-                <strong>DEMO DATA (Sinyal Kalibrasi Non-Fisiologis):</strong> Sinyal ini adalah gelombang uji sintetis (0,25 Hz + 10,5 Hz + 50 Hz) untuk memverifikasi filter digital, bukan rekaman otak manusia nyata.
+                <strong>DEMO DATA (Sinyal Kalibrasi Non-Fisiologis):</strong> Sinyal ini adalah gelombang uji sintetis (
+                <ProvNumber id="eeg.dataset.fs" kind="DEMO" compact>
+                  0,25 Hz + 10,5 Hz + 50 Hz
+                </ProvNumber>
+                ) untuk memverifikasi filter digital, bukan rekaman otak manusia nyata.
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-5">
               <div>
                 <div className="text-[11px] text-[var(--text-secondary)]">Nama Dataset</div>
-                <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium">
+                <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium" data-prov-ignore="true">
                   {dataset.name}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] text-[var(--text-secondary)]">Frekuensi Cuplik</div>
                 <div className="mt-0.5 font-mono text-[13px] font-semibold">
-                  {dataset.samplingRateHz} Hz
+                  <ProvNumber id="eeg.dataset.fs" kind={eegDataKind}>
+                    {dataset.samplingRateHz} Hz
+                  </ProvNumber>
                 </div>
               </div>
               <div>
                 <div className="text-[11px] text-[var(--text-secondary)]">Jumlah Kanal</div>
                 <div className="mt-0.5 font-mono text-[13px] font-semibold">
-                  {dataset.channelNames.length} kanal
+                  <ProvNumber id="eeg.dataset.channels" kind={eegDataKind}>
+                    {dataset.channelNames.length} kanal
+                  </ProvNumber>
                 </div>
               </div>
               <div>
                 <div className="text-[11px] text-[var(--text-secondary)]">Durasi</div>
                 <div className="mt-0.5 font-mono text-[13px] font-semibold">
-                  {dataset.durationSec.toFixed(2)} s
+                  <ProvNumber id="eeg.dataset.duration" kind={eegCalcKind}>
+                    {dataset.durationSec.toFixed(2)} s
+                  </ProvNumber>
                 </div>
               </div>
               <div>
@@ -452,6 +491,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="text-[var(--text-secondary)]">Fokus:</span>
                   <select
+                    data-prov-ignore="true"
                     value={activeFocus}
                     onChange={(e) => onSelectFocusChannel(e.target.value)}
                     className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[12px]"
@@ -471,6 +511,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     <button
                       key={ch}
                       type="button"
+                      data-prov-ignore="true"
                       onClick={() =>
                         setSelectedChannels((prev) =>
                           prev.includes(ch)
@@ -513,10 +554,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] text-[var(--text-secondary)]">
-                  Jenis Filter
+                <label className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+                  <span>Jenis Filter</span>
+                  <ProvNumber id="param.eeg.notch_hz" kind="Parameter" compact>
+                    Notch 50 Hz
+                  </ProvNumber>
                 </label>
                 <select
+                  data-prov="param.eeg.notch_hz"
                   value={filterConfig.type}
                   onChange={(e) =>
                     onUpdateFilterConfig({ type: e.target.value as FilterConfig['type'] })
@@ -530,8 +575,16 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] text-[var(--text-secondary)]">
-                  Cutoff f₁–f₂ (Hz)
+                <label className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+                  <span>Cutoff f₁–f₂</span>
+                  <span className="inline-flex items-center gap-1">
+                    <ProvNumber id="eeg.filter.cutoff_low" kind="Parameter" compact>
+                      {filterConfig.cutoffHz}
+                    </ProvNumber>
+                    <ProvNumber id="eeg.filter.cutoff_high" kind="Parameter" compact>
+                      {filterConfig.cutoffHighHz} Hz
+                    </ProvNumber>
+                  </span>
                 </label>
                 <div className="flex items-center gap-1">
                   <input
@@ -559,8 +612,11 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] text-[var(--text-secondary)]">
-                  Orde ({filterConfig.order})
+                <label className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+                  <span>Orde</span>
+                  <ProvNumber id="eeg.filter.order" kind="Parameter" compact>
+                    {filterConfig.order}
+                  </ProvNumber>
                 </label>
                 <input
                   type="number"
@@ -584,10 +640,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
           {/* Waveform Raw vs Filtered */}
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Gelombang EEG Kanal {activeFocus} (Mentah vs. Terfilter)
+              Gelombang EEG Kanal <span data-prov-ignore="true">{activeFocus}</span> (Mentah vs. Terfilter)
             </h3>
             <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-              Amplitudo terukur (µV) sepanjang jendela waktu {startSec.toFixed(1)}–{endSec.toFixed(1)} s.
+              Amplitudo terukur (µV) sepanjang jendela waktu{' '}
+              <ProvNumber id="eeg.window.range" kind="Parameter" compact>
+                {startSec.toFixed(1)}–{endSec.toFixed(1)} s
+              </ProvNumber>
+              .
             </p>
             <PlotlyChart
               isDark={isDark}
@@ -623,13 +683,27 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
 
           {/* FFT & Welch PSD */}
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              {processedFocus
-                ? `Power Spectral Density (Welch PSD) · ${activeFocus}`
-                : `Spektrum FFT · ${activeFocus}`}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                {processedFocus ? 'Power Spectral Density (Welch PSD) · ' : 'Spektrum FFT · '}
+                <span data-prov-ignore="true">{activeFocus}</span>
+              </h3>
+              <span className="inline-flex items-center gap-1">
+                <ProvNumber id="param.eeg.welch_nperseg" kind="Parameter" compact>
+                  n={dataset.samplingRateHz >= 256 ? 512 : 256}
+                </ProvNumber>
+                <ProvNumber id="param.eeg.welch_overlap_ratio" kind="Parameter" compact>
+                  50%
+                </ProvNumber>
+              </span>
+            </div>
             <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-              Menampilkan pita Delta (0,5–4), Theta (4–8), Alpha (8–13), Beta (13–30), dan Gamma (30–45 Hz).
+              Pita standar:{' '}
+              <ProvNumber id="param.eeg.band_delta_hz" kind="Rujukan" compact>Delta (0,5–4)</ProvNumber>,{' '}
+              <ProvNumber id="param.eeg.band_theta_hz" kind="Rujukan" compact>Theta (4–8)</ProvNumber>,{' '}
+              <ProvNumber id="param.eeg.band_alpha_hz" kind="Rujukan" compact>Alpha (8–13)</ProvNumber>,{' '}
+              <ProvNumber id="param.eeg.band_beta_hz" kind="Rujukan" compact>Beta (13–30)</ProvNumber>, dan{' '}
+              <ProvNumber id="param.eeg.band_gamma_hz" kind="Rujukan" compact>Gamma (30–40 Hz)</ProvNumber>.
             </p>
             {processedFocus ? (
               <PlotlyChart
@@ -697,10 +771,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
           {/* Spectrogram */}
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Spektrogram EEG · {activeFocus}
+              Spektrogram EEG · <span data-prov-ignore="true">{activeFocus}</span>
             </h3>
             <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-              Evolusi waktu-frekuensi (0–{Math.min(60, nyquist)} Hz).
+              Evolusi waktu-frekuensi (
+              <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
+                0–{Math.min(60, nyquist)} Hz
+              </ProvNumber>
+              ).
             </p>
             {eegSpec && (
               <PlotlyChart
@@ -727,10 +805,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
           {/* Frequency Band Table */}
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Analisis Pita Frekuensi EEG · {activeFocus}
+              Analisis Pita Frekuensi EEG · <span data-prov-ignore="true">{activeFocus}</span>
             </h3>
             <p className="mb-3 text-[12px] text-[var(--text-secondary)]">
-              Daya pita terukur (µV² dan %) hanya untuk pita di bawah batas Nyquist ({nyquist} Hz).
+              Daya pita terukur (µV² dan %) hanya untuk pita di bawah batas Nyquist (
+              <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
+                {nyquist} Hz
+              </ProvNumber>
+              ).
             </p>
 
             {processedFocus ? (
@@ -746,25 +828,77 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border)] font-mono tabular-nums">
-                    {processedFocus.bands.map((b) => (
-                      <tr key={b.band}>
-                        <td className="py-2 font-sans font-medium text-[var(--text-primary)]">
-                          {b.band}
-                        </td>
-                        <td className="py-2 text-[var(--text-secondary)]">{b.rangeHz}</td>
-                        <td className="py-2 text-right">
-                          {b.supported && b.powerBefore !== null ? b.powerBefore.toFixed(2) : 'Melebihi Nyquist'}
-                        </td>
-                        <td className="py-2 text-right font-semibold text-[var(--accent)]">
-                          {b.supported && b.powerAfter !== null ? b.powerAfter.toFixed(2) : 'Melebihi Nyquist'}
-                        </td>
-                        <td className="py-2 text-right">
-                          {b.supported && b.relativeAfterPct !== null
-                            ? `${b.relativeAfterPct.toFixed(1)}%`
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
+                    {processedFocus.bands.map((b) => {
+                      const bKey = b.band.toLowerCase();
+                      return (
+                        <tr key={b.band}>
+                          <td className="py-2 font-sans font-medium text-[var(--text-primary)]">
+                            {b.band}
+                          </td>
+                          <td className="py-2 text-[var(--text-secondary)]">
+                            <ProvNumber id={`param.eeg.band_${bKey}_hz`} kind="Rujukan" compact>
+                              {b.rangeHz}
+                            </ProvNumber>
+                          </td>
+                          <td className="py-2 text-right">
+                            {b.supported && b.powerBefore !== null ? (
+                              <ProvNumber id={`eeg.band.${bKey}.before`} kind={eegCalcKind} compact>
+                                {b.powerBefore.toFixed(2)}
+                              </ProvNumber>
+                            ) : (
+                              <ProvNumber id={`eeg.band.${bKey}.before`} missingReason="Melebihi batas Nyquist">
+                                –
+                              </ProvNumber>
+                            )}
+                          </td>
+                          <td className="py-2 text-right font-semibold text-[var(--accent)]">
+                            {b.supported && b.powerAfter !== null ? (
+                              <ProvNumber id={`eeg.band.${bKey}.after`} kind={eegCalcKind} compact>
+                                {b.powerAfter.toFixed(2)}
+                              </ProvNumber>
+                            ) : (
+                              <ProvNumber id={`eeg.band.${bKey}.after`} missingReason="Melebihi batas Nyquist">
+                                –
+                              </ProvNumber>
+                            )}
+                          </td>
+                          <td className="py-2 text-right">
+                            {b.supported && b.relativeAfterPct !== null ? (
+                              <ProvNumber id={`eeg.band.${bKey}.rel_pct`} kind={eegCalcKind} compact>
+                                {b.relativeAfterPct.toFixed(1)}%
+                              </ProvNumber>
+                            ) : (
+                              <ProvNumber id={`eeg.band.${bKey}.rel_pct`} missingReason="Melebihi batas Nyquist">
+                                –
+                              </ProvNumber>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t-2 border-[var(--border)] bg-[var(--surface-subtle)]/60 font-semibold">
+                      <td className="py-2 font-sans text-[var(--text-primary)]">P_total (5 Pita)</td>
+                      <td className="py-2 text-[var(--text-secondary)]">
+                        <ProvNumber id="param.eeg.cutoff_high_hz" kind="Rujukan" compact>
+                          0.5–40 Hz
+                        </ProvNumber>
+                      </td>
+                      <td className="py-2 text-right">
+                        <ProvNumber id="eeg.band.total.before" kind={eegCalcKind} compact>
+                          {processedFocus.totalBandPowerBefore.toFixed(2)}
+                        </ProvNumber>
+                      </td>
+                      <td className="py-2 text-right text-[var(--accent)]">
+                        <ProvNumber id="eeg.band.total.after" kind={eegCalcKind} compact>
+                          {processedFocus.totalBandPowerAfter.toFixed(2)}
+                        </ProvNumber>
+                      </td>
+                      <td className="py-2 text-right">
+                        <ProvNumber id="eeg.band.total.after" kind={eegCalcKind} compact>
+                          100.0%
+                        </ProvNumber>
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>

@@ -1,7 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { PlotlyChart } from '../components/charts/PlotlyChart';
+import { ProvNumber } from '../components/provenance/ProvNumber';
+import { useProvenance } from '../context/ProvenanceContext';
 import { computeMagnitudeSpectrum, computeStftSpectrogram } from '../dsp/fft';
 import { filterAudioChannel } from '../dsp/filters';
+import { buildLabProvenance } from '../dsp/provenance';
 import { spectralSubtractChannel } from '../dsp/spectralSubtraction';
 import { LabTopicId, SignalLabParams } from '../types/sonora';
 
@@ -24,6 +27,12 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
   isDark,
   onUpdateParams,
 }) => {
+  const { registerRecords } = useProvenance();
+
+  useEffect(() => {
+    registerRecords(buildLabProvenance(params));
+  }, [params, registerRecords]);
+
   const sim = useMemo(() => {
     const fs = params.sampleRateHz;
     const durationSec = 1.0;
@@ -125,7 +134,12 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           </div>
           {isAliasing && (
             <span className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3 py-1.5 text-[12px] font-semibold text-[var(--warning)]">
-              Peringatan Aliasing · f ≥ Fs/2 ({nyquist} Hz)
+              Peringatan Aliasing · f ≥ Fs/
+              <span data-prov-ignore="true">2</span> (
+              <ProvNumber id="lab.metric.nyquist" kind="Dihitung" compact>
+                {nyquist} Hz
+              </ProvNumber>
+              )
             </span>
           )}
         </div>
@@ -153,7 +167,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Sampling Rate (Fs)</span>
-              <span className="font-mono font-semibold">{params.sampleRateHz} Hz</span>
+              <ProvNumber id="lab.param.fs" kind="DEMO" compact className="font-mono font-semibold">
+                {params.sampleRateHz} Hz
+              </ProvNumber>
             </div>
             <input
               type="range"
@@ -169,7 +185,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Frekuensi Sinyal f₁</span>
-              <span className="font-mono font-semibold">{params.freq1Hz} Hz</span>
+              <ProvNumber id="lab.param.f1" kind="DEMO" compact className="font-mono font-semibold">
+                {params.freq1Hz} Hz
+              </ProvNumber>
             </div>
             <input
               type="range"
@@ -185,7 +203,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Frekuensi Komposit f₂</span>
-              <span className="font-mono font-semibold">{params.freq2Hz} Hz</span>
+              <ProvNumber id="lab.param.f2" kind="DEMO" compact className="font-mono font-semibold">
+                {params.freq2Hz} Hz
+              </ProvNumber>
             </div>
             <input
               type="range"
@@ -201,9 +221,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Amplitudo &amp; Fase</span>
-              <span className="font-mono font-semibold">
+              <ProvNumber id="lab.param.amp_phase" kind="DEMO" compact className="font-mono font-semibold">
                 {params.amplitude.toFixed(2)} · {params.phaseRad.toFixed(2)} rad
-              </span>
+              </ProvNumber>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <input
@@ -230,7 +250,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Resolusi Kuantisasi</span>
-              <span className="font-mono font-semibold">{params.quantizationBits}-bit</span>
+              <ProvNumber id="lab.param.bits" kind="DEMO" compact className="font-mono font-semibold">
+                {params.quantizationBits}-bit
+              </ProvNumber>
             </div>
             <input
               type="range"
@@ -246,7 +268,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Level Noise (σ)</span>
-              <span className="font-mono font-semibold">{params.noiseStd.toFixed(2)}</span>
+              <ProvNumber id="lab.param.noise" kind="DEMO" compact className="font-mono font-semibold">
+                {params.noiseStd.toFixed(2)}
+              </ProvNumber>
             </div>
             <input
               type="range"
@@ -262,7 +286,9 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Cutoff Filter</span>
-              <span className="font-mono font-semibold">{params.cutoffHz} Hz</span>
+              <ProvNumber id="lab.param.cutoff" kind="Parameter" compact className="font-mono font-semibold">
+                {params.cutoffHz} Hz
+              </ProvNumber>
             </div>
             <input
               type="range"
@@ -278,12 +304,13 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
           <div>
             <div className="flex justify-between text-[12px]">
               <span className="text-[var(--text-secondary)]">Filter &amp; Orde</span>
-              <span className="font-mono font-semibold">
+              <ProvNumber id="lab.param.order" kind="Parameter" compact className="font-mono font-semibold">
                 {params.filterArchitecture} · Ord {params.filterOrder}
-              </span>
+              </ProvNumber>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <select
+                data-prov-ignore="true"
                 value={params.filterArchitecture}
                 onChange={(e) =>
                   onUpdateParams({
@@ -314,7 +341,11 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Domain Waktu (0–0.25 detik pertama)
+            Domain Waktu (
+            <ProvNumber id="lab.param.fs" kind="DEMO" compact>
+              0–0.25 detik
+            </ProvNumber>{' '}
+            pertama)
           </h3>
           <PlotlyChart
             isDark={isDark}
@@ -354,7 +385,11 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
 
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Spektrum Magnitudo FFT (0–{nyquist} Hz)
+            Spektrum Magnitudo FFT (
+            <ProvNumber id="lab.metric.nyquist" kind="Dihitung" compact>
+              0–{nyquist} Hz
+            </ProvNumber>
+            )
           </h3>
           <PlotlyChart
             isDark={isDark}

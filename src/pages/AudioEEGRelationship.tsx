@@ -1,8 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Play, Upload } from 'lucide-react';
 import { PlotlyChart } from '../components/charts/PlotlyChart';
+import { ProvNumber } from '../components/provenance/ProvNumber';
+import { useProvenance } from '../context/ProvenanceContext';
 import { MethodComparisonResult } from '../dsp/blockProcessor';
 import { EegDataset } from '../dsp/eegOffline';
+import { buildRelationshipProvenance } from '../dsp/provenance';
 import { extractAudioEnvelope } from '../dsp/relationship';
 import { uploadAudioAsset } from '../services/audioService';
 import { analyzeAudioEegRelationship } from '../services/relationshipService';
@@ -40,6 +43,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
   const [trialIndex, setTrialIndex] = useState<number>(1);
   const [hasTriggerAlignment, setHasTriggerAlignment] = useState<boolean>(false);
   const [triggerOffsetSec, setTriggerOffsetSec] = useState<number>(0);
+  const { registerRecords } = useProvenance();
   const [maxLagMs, setMaxLagMs] = useState<number>(500);
   const [trfRidgeLambda, setTrfRidgeLambda] = useState<number>(1.0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -57,6 +61,40 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       ? selectedEegChannel
       : eegDataset.channelNames[0];
   }, [eegDataset, selectedEegChannel]);
+
+  useEffect(() => {
+    registerRecords(
+      buildRelationshipProvenance(
+        relationshipResult,
+        {
+          audioVersionLabel: audioVersion,
+          eegChannel: activeEegCh || 'O1',
+          trialIndex,
+          triggerOffsetSec,
+          envelopeCutoffHz,
+          maxLagMs,
+          trfRidgeLambda,
+          permutations: 60,
+          hasTriggerAlignment,
+        },
+        selectedAudio,
+        eegDataset
+      )
+    );
+  }, [
+    relationshipResult,
+    audioVersion,
+    activeEegCh,
+    trialIndex,
+    triggerOffsetSec,
+    envelopeCutoffHz,
+    maxLagMs,
+    trfRidgeLambda,
+    hasTriggerAlignment,
+    selectedAudio,
+    eegDataset,
+    registerRecords,
+  ]);
 
   const previewEnvelope = useMemo(() => {
     if (!selectedAudio) return null;
@@ -182,6 +220,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 Versi Stimulus Audio
               </label>
               <select
+                data-prov-ignore="true"
                 value={audioVersion}
                 onChange={(e) => setAudioVersion(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
@@ -198,7 +237,11 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
 
             <div>
               <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Cutoff Low-pass Envelope ({envelopeCutoffHz} Hz)
+                Cutoff Low-pass Envelope (
+                <ProvNumber id="rel.param.envelope_cutoff" kind="Parameter" compact>
+                  {envelopeCutoffHz} Hz
+                </ProvNumber>
+                )
               </label>
               <input
                 type="range"
@@ -215,14 +258,34 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
             <span className="text-[var(--text-secondary)]">
               Audio aktif:{' '}
-              <strong className="font-mono text-[var(--text-primary)]">
+              <strong data-prov-ignore="true" className="font-mono text-[var(--text-primary)]">
                 {selectedAudio ? selectedAudio.name : 'Belum tersedia'}
               </strong>
             </span>
             <span className="font-mono text-[var(--text-primary)]">
-              {selectedAudio
-                ? `${selectedAudio.sampleRate.toLocaleString('id-ID')} Hz · ${selectedAudio.durationSec.toFixed(2)} s`
-                : '—'}
+              {selectedAudio ? (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <ProvNumber
+                    id="audio.input.sample_rate"
+                    kind={selectedAudio.isDemoData ? 'DEMO' : 'Terukur'}
+                    compact
+                  >
+                    {selectedAudio.sampleRate.toLocaleString('id-ID')} Hz
+                  </ProvNumber>
+                  <span>·</span>
+                  <ProvNumber
+                    id="audio.input.duration"
+                    kind={selectedAudio.isDemoData ? 'DEMO' : 'Dihitung'}
+                    compact
+                  >
+                    {selectedAudio.durationSec.toFixed(2)} s
+                  </ProvNumber>
+                </span>
+              ) : (
+                <ProvNumber id="audio.input.sample_rate" missingReason="Belum ada audio stimulus aktif">
+                  –
+                </ProvNumber>
+              )}
             </span>
           </div>
         </div>
@@ -254,6 +317,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 Kanal EEG
               </label>
               <select
+                data-prov-ignore="true"
                 disabled={!eegDataset}
                 value={activeEegCh}
                 onChange={(e) => setSelectedEegChannel(e.target.value)}
@@ -310,8 +374,10 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
               />
               <span>Data memiliki informasi trigger stimulus tersinkronisasi</span>
             </label>
-            <div className="flex items-center gap-3 font-mono text-[11.5px] text-[var(--text-secondary)]">
-              <span>Lag maks:</span>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] text-[var(--text-secondary)]">
+              <ProvNumber id="rel.param.max_lag_ms" kind="Parameter" compact>
+                Lag maks
+              </ProvNumber>
               <input
                 type="number"
                 min={100}
@@ -321,7 +387,10 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 onChange={(e) => setMaxLagMs(Number(e.target.value) || 500)}
                 className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-right"
               />
-              <span>ms · λ=</span>
+              <span>ms ·</span>
+              <ProvNumber id="rel.param.lambda" kind="Parameter" compact>
+                λ=
+              </ProvNumber>
               <input
                 type="number"
                 min={0.1}
@@ -331,6 +400,10 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 onChange={(e) => setTrfRidgeLambda(Number(e.target.value) || 1)}
                 className="w-14 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-right"
               />
+              <span>· Perm:</span>
+              <ProvNumber id="rel.param.permutations" kind="Parameter" compact>
+                60
+              </ProvNumber>
             </div>
           </div>
         </div>
@@ -373,23 +446,39 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       )}
 
       {/* Results Plots & Summary Metrics */}
-      {relationshipResult && (
+      {relationshipResult && (() => {
+        const relKind = selectedAudio?.isDemoData || eegDataset?.isSyntheticCalibration ? 'DEMO' : 'Dihitung';
+        return (
         <>
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div className="text-[11.5px] text-[var(--text-secondary)]">Korelasi Silang Puncak</div>
               <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
-                r = {relationshipResult.peakCorrelation.toFixed(3)}
+                r ={' '}
+                <ProvNumber id="rel.metric.peak_corr" kind={relKind}>
+                  {relationshipResult.peakCorrelation.toFixed(3)}
+                </ProvNumber>
               </div>
               <div className="mt-0.5 font-mono text-[11.5px] text-[var(--text-secondary)]">
-                Lag {relationshipResult.peakLagMs.toFixed(1)} ms
+                Lag{' '}
+                <ProvNumber id="rel.metric.peak_lag_ms" kind={relKind} compact>
+                  {relationshipResult.peakLagMs.toFixed(1)} ms
+                </ProvNumber>
               </div>
             </div>
 
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="text-[11.5px] text-[var(--text-secondary)]">Koherensi Rata-rata (1–12 Hz)</div>
+              <div className="text-[11.5px] text-[var(--text-secondary)]">
+                Koherensi Rata-rata (
+                <ProvNumber id="param.relationship.coherence_band_hz" kind="Rujukan" compact>
+                  1–12 Hz
+                </ProvNumber>
+                )
+              </div>
               <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {relationshipResult.meanCoherenceLowBand.toFixed(3)}
+                <ProvNumber id="rel.metric.coherence" kind={relKind}>
+                  {relationshipResult.meanCoherenceLowBand.toFixed(3)}
+                </ProvNumber>
               </div>
               <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
                 Magnitude-squared coherence
@@ -399,17 +488,27 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div className="text-[11.5px] text-[var(--text-secondary)]">Skor Prediksi TRF</div>
               <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--accent)]">
-                r = {relationshipResult.predictionScoreR.toFixed(3)}
+                r ={' '}
+                <ProvNumber id="rel.metric.trf_r" kind={relKind}>
+                  {relationshipResult.predictionScoreR.toFixed(3)}
+                </ProvNumber>
               </div>
               <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
-                Model maju Ridge (0–350 ms)
+                Model maju Ridge (
+                <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
+                  0–350 ms
+                </ProvNumber>
+                )
               </div>
             </div>
 
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div className="text-[11.5px] text-[var(--text-secondary)]">Uji Permutasi Sirkular</div>
               <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
-                p = {relationshipResult.permutationPValue.toFixed(3)}
+                p ={' '}
+                <ProvNumber id="rel.metric.perm_p" kind={relKind}>
+                  {relationshipResult.permutationPValue.toFixed(3)}
+                </ProvNumber>
               </div>
               <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
                 {relationshipResult.hasTriggerAlignment ? 'Tersinkronisasi' : 'Eksploratori non-trigger'}
@@ -421,7 +520,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             {/* Envelope vs EEG */}
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Envelope Audio vs. Gelombang EEG ({activeEegCh})
+                Envelope Audio vs. Gelombang EEG (<span data-prov-ignore="true">{activeEegCh}</span>)
               </h3>
               <PlotlyChart
                 isDark={isDark}
@@ -479,7 +578,11 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             {/* Coherence */}
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Koherensi Spektral Welch (0–30 Hz)
+                Koherensi Spektral Welch (
+                <ProvNumber id="rel.metric.coherence" kind={relKind} compact>
+                  0–30 Hz
+                </ProvNumber>
+                )
               </h3>
               <PlotlyChart
                 isDark={isDark}
@@ -504,7 +607,11 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             {/* TRF Response */}
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Temporal Response Function (TRF · 0–350 ms)
+                Temporal Response Function (TRF ·{' '}
+                <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
+                  0–350 ms
+                </ProvNumber>
+                )
               </h3>
               <PlotlyChart
                 isDark={isDark}
@@ -528,7 +635,8 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             </div>
           </section>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 };

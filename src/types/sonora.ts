@@ -5,6 +5,7 @@ export type NavPageId =
   | 'relationship'
   | 'lab'
   | 'evaluation'
+  | 'params'
   | 'docs';
 
 export type NavSectionId = NavPageId;

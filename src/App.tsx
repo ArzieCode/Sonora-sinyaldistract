@@ -1,11 +1,17 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeModePanel } from './components/code-viewer/CodeModePanel';
 import { InterpretationPanel } from './components/interpretation/InterpretationPanel';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
+import { AuditBanner } from './components/provenance/AuditBanner';
+import { ProvenanceDrawer } from './components/provenance/ProvenanceDrawer';
+import { ProvenanceProvider, useProvenance } from './context/ProvenanceContext';
 import { encodeWavBlob } from './dsp/audioUtils';
 import { MethodComparisonResult } from './dsp/blockProcessor';
 import { EegDataset, EegProcessingOutput } from './dsp/eegOffline';
+import { designDigitalFilter } from './dsp/filters';
+import { computeAudioExtendedMetrics } from './dsp/metrics';
+import { buildAudioInputProvenance, buildComparisonProvenance } from './dsp/provenance';
 import {
   buildScenarioAPair,
   buildScenarioBDemoSignal,
@@ -18,6 +24,7 @@ import { AudioProcessing } from './pages/AudioProcessing';
 import { Documentation } from './pages/Documentation';
 import { EEGAnalysis } from './pages/EEGAnalysis';
 import { Overview } from './pages/Overview';
+import { ParametersAndReferences } from './pages/ParametersAndReferences';
 import { PerformanceEvaluation } from './pages/PerformanceEvaluation';
 import { SignalLaboratory } from './pages/SignalLaboratory';
 import { processAudioNoiseReduction, uploadAudioAsset } from './services/audioService';
@@ -37,10 +44,12 @@ const PAGE_META: Record<NavPageId, { title: string; breadcrumb: string }> = {
   relationship: { title: 'Eksplorasi Relasi Audio–EEG', breadcrumb: 'Audio–EEG Relationship' },
   lab: { title: 'Laboratorium Sinyal Interaktif', breadcrumb: 'Signal Laboratory' },
   evaluation: { title: 'Evaluasi Performa', breadcrumb: 'Performance Evaluation' },
+  params: { title: 'Parameter dan Rujukan', breadcrumb: 'Parameter & References' },
   docs: { title: 'Dokumentasi & Arsitektur', breadcrumb: 'Documentation' },
 };
 
-export default function App() {
+function SonoraWorkbench() {
+  const { registerRecords } = useProvenance();
   const [activePage, setActivePage] = useState<NavPageId>('overview');
   const [appMode, setAppMode] = useState<AppMode>('interpretation');
   const [isDark, setIsDark] = useState<boolean>(false);
@@ -153,6 +162,68 @@ export default function App() {
     setReferenceAudio(initial.cleanReference);
     setCleanBaseAudio(initial.cleanReference);
   }, []);
+
+  const globalAudioExtMetrics = useMemo(
+    () => (noisyAudio ? computeAudioExtendedMetrics(noisyAudio.samples, noisyAudio.sampleRate) : null),
+    [noisyAudio]
+  );
+
+  const globalIirMaxPole = useMemo(
+    () =>
+      designDigitalFilter({
+        ...iirConfig,
+        architecture: 'IIR',
+        sampleRate: noisyAudio?.sampleRate ?? iirConfig.sampleRate,
+      }).maxPoleMagnitude,
+    [iirConfig, noisyAudio?.sampleRate]
+  );
+
+  useEffect(() => {
+    const audioRecs = buildAudioInputProvenance(
+      noisyAudio,
+      globalAudioExtMetrics,
+      isLiveMicSource,
+      micLevelDb,
+      micLevelPct,
+      recordingDurationSec,
+      isRecording,
+      scenario,
+      syntheticSnrDb,
+      noiseSegmentSec,
+      firConfig,
+      iirConfig,
+      spectralConfig
+    );
+    const compRecs = buildComparisonProvenance(
+      audioResults,
+      noisyAudio,
+      referenceAudio,
+      scenario,
+      blockSize,
+      noiseSegmentSec,
+      globalIirMaxPole
+    );
+    registerRecords([...audioRecs, ...compRecs]);
+  }, [
+    noisyAudio,
+    globalAudioExtMetrics,
+    isLiveMicSource,
+    micLevelDb,
+    micLevelPct,
+    recordingDurationSec,
+    isRecording,
+    scenario,
+    syntheticSnrDb,
+    noiseSegmentSec,
+    firConfig,
+    iirConfig,
+    spectralConfig,
+    audioResults,
+    referenceAudio,
+    blockSize,
+    globalIirMaxPole,
+    registerRecords,
+  ]);
 
   const syncSampleRateConfigs = useCallback((fs: number) => {
     const nyq = Math.floor(fs / 2);
@@ -397,6 +468,8 @@ export default function App() {
         />
 
         <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-6 p-4 sm:p-6">
+          <AuditBanner activePage={activePage} />
+
           {activePage === 'overview' && (
             <Overview
               noisyAudio={noisyAudio}
@@ -505,40 +578,54 @@ export default function App() {
             />
           )}
 
+          {activePage === 'params' && <ParametersAndReferences />}
+
           {activePage === 'docs' && <Documentation />}
 
           {/* TWO APPLICATION MODES: INTERPRETATION MODE vs CODE MODE */}
-          {appMode === 'interpretation' ? (
-            <InterpretationPanel
-              context={{
-                activePage,
-                activeAudioMethod,
-                noisyAudio,
-                referenceAudio,
-                audioResults,
-                firConfig,
-                iirConfig,
-                eegDataset,
-                eegOutput,
-                eegFocusChannel: eegFocusChannel || eegDataset?.channelNames[0] || 'O1',
-                relationshipResult,
-                labParams,
-              }}
-            />
-          ) : (
-            <CodeModePanel
-              activePage={activePage}
-              activeAudioMethod={activeAudioMethod}
-              sampleRate={noisyAudio?.sampleRate ?? 16000}
-              firConfig={firConfig}
-              iirConfig={iirConfig}
-              eegFilterConfig={eegFilterConfig}
-              eegChannel={eegFocusChannel || eegDataset?.channelNames[0] || 'O1'}
-              labParams={labParams}
-            />
+          {activePage !== 'params' && (
+            appMode === 'interpretation' ? (
+              <InterpretationPanel
+                context={{
+                  activePage,
+                  activeAudioMethod,
+                  noisyAudio,
+                  referenceAudio,
+                  audioResults,
+                  firConfig,
+                  iirConfig,
+                  eegDataset,
+                  eegOutput,
+                  eegFocusChannel: eegFocusChannel || eegDataset?.channelNames[0] || 'O1',
+                  relationshipResult,
+                  labParams,
+                }}
+              />
+            ) : (
+              <CodeModePanel
+                activePage={activePage}
+                activeAudioMethod={activeAudioMethod}
+                sampleRate={noisyAudio?.sampleRate ?? 16000}
+                firConfig={firConfig}
+                iirConfig={iirConfig}
+                eegFilterConfig={eegFilterConfig}
+                eegChannel={eegFocusChannel || eegDataset?.channelNames[0] || 'O1'}
+                labParams={labParams}
+              />
+            )
           )}
         </main>
       </div>
+
+      <ProvenanceDrawer />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ProvenanceProvider>
+      <SonoraWorkbench />
+    </ProvenanceProvider>
   );
 }

@@ -97,7 +97,7 @@ function buildInterpretation(ctx: InterpretationDataContext): InterpretationBloc
         whatAnalyzed: 'Modul Analisis EEG menunggu unggahan berkas rekaman EEG (.csv, .edf, .json, atau persiapan .bdf/.fif).',
         whatGraphRepresents: 'Grafik akan memvisualisasikan gelombang EEG multi-kanal (µV), spektrum FFT/Welch PSD (µV²/Hz), serta spektrogram waktu-frekuensi.',
         whatChanged: 'Belum ada pemrosesan band-pass atau ekstraksi pita frekuensi EEG yang dijalankan.',
-        whatSpectrumIndicates: 'Analisis PSD memisahkan kontribusi pita Delta (0,5–4 Hz), Theta (4–8 Hz), Alpha (8–13 Hz), Beta (13–30 Hz), dan Gamma (30–45 Hz).',
+        whatSpectrumIndicates: 'Analisis PSD memisahkan kontribusi pita Delta (0,5–4 Hz), Theta (4–8 Hz), Alpha (8–13 Hz), Beta (13–30 Hz), dan Gamma (30–40 Hz).',
         scientificMeaning: 'Distribusi daya relatif antar pita frekuensi mencerminkan karakteristik osilasi spektral pada kanal EEG terpilih.',
         limitations: 'Analisis EEG di browser berjalan secara offline. Berkas BDF/FIF memerlukan backend Python MNE-Python untuk pembacaan metadata penuh.',
       };
@@ -227,7 +227,7 @@ export const InterpretationPanel: React.FC<InterpretationPanelProps> = ({ contex
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div data-prov-ignore="true" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {sections.map((s) => (
           <div
             key={s.title}

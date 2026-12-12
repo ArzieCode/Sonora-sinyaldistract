@@ -123,6 +123,24 @@ export const Documentation: React.FC = () => {
                   Ekstraksi envelope, korelasi silang, koherensi Welch, TRF Ridge, dan uji permutasi (berjalan nyata di browser).
                 </td>
               </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-mono font-medium text-[var(--accent)]">
+                  GET /api/params
+                </td>
+                <td className="px-3 py-2.5">Express · js-yaml</td>
+                <td className="pl-3 py-2.5 text-[var(--text-secondary)]">
+                  Menyajikan seluruh parameter DSP pusat dan daftar pustaka IEEE dari <code className="font-mono">params.yaml</code>.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-mono font-medium text-[var(--accent)]">
+                  GET /api/provenance/&#123;id&#125;
+                </td>
+                <td className="px-3 py-2.5">Express Provenance Registry</td>
+                <td className="pl-3 py-2.5 text-[var(--text-secondary)]">
+                  Mengembalikan rincian rumus LaTeX, input pembentuk, langkah substitusi, dan rujukan setiap angka di dashboard.
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>

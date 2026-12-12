@@ -8,6 +8,7 @@ import {
   FlaskConical,
   GitCompareArrows,
   LayoutDashboard,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { NavPageId } from '../../types/sonora';
@@ -30,6 +31,7 @@ const NAV_ITEMS: Array<{
   { id: 'relationship', label: 'Audio–EEG Relationship', icon: GitCompareArrows },
   { id: 'lab', label: 'Signal Laboratory', icon: FlaskConical },
   { id: 'evaluation', label: 'Performance Evaluation', icon: BarChart3 },
+  { id: 'params', label: 'Parameter dan Rujukan', icon: SlidersHorizontal },
   { id: 'docs', label: 'Documentation', icon: BookOpen },
 ];
 

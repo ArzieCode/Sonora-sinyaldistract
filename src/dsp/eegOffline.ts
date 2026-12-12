@@ -60,6 +60,8 @@ export interface EegChannelComparison {
   psdBefore: PsdResult;
   psdAfter: PsdResult;
   bands: EegBandMetric[];
+  totalBandPowerBefore: number;
+  totalBandPowerAfter: number;
 }
 
 export interface EegProcessingOutput {
@@ -78,7 +80,7 @@ export const EEG_BAND_DEFS: Array<{
   { band: 'Theta', minHz: 4, maxHz: 8, rangeHz: '4–8 Hz' },
   { band: 'Alpha', minHz: 8, maxHz: 13, rangeHz: '8–13 Hz' },
   { band: 'Beta', minHz: 13, maxHz: 30, rangeHz: '13–30 Hz' },
-  { band: 'Gamma', minHz: 30, maxHz: 45, rangeHz: '30–45 Hz' },
+  { band: 'Gamma', minHz: 30, maxHz: 40, rangeHz: '30–40 Hz' },
 ];
 
 function readAscii(bytes: Uint8Array, start: number, len: number): string {
@@ -541,6 +543,8 @@ export function runOfflineEegFiltering(
       psdBefore,
       psdAfter,
       bands,
+      totalBandPowerBefore: totalSupportedBefore,
+      totalBandPowerAfter: totalSupportedAfter,
     };
 
     evaluationRows.push({

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, AudioWaveform, Brain, GitCompareArrows } from 'lucide-react';
+import { ProvNumber } from '../components/provenance/ProvNumber';
 import { MethodComparisonResult } from '../dsp/blockProcessor';
 import { EegDataset } from '../dsp/eegOffline';
 import { AppMode, AudioSignalData, NavPageId } from '../types/sonora';
@@ -64,34 +65,69 @@ export const Overview: React.FC<OverviewProps> = ({
           <div>
             <div className="text-[11.5px] text-[var(--text-secondary)]">Status Input Audio</div>
             <div className="mt-0.5 font-mono text-[13px] font-medium text-[var(--text-primary)]">
-              {noisyAudio
-                ? `${noisyAudio.name} (${noisyAudio.sampleRate.toLocaleString('id-ID')} Hz)`
-                : 'Belum ada berkas audio'}
+              {noisyAudio ? (
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  <span data-prov-ignore="true">{noisyAudio.name}</span>
+                  <span>(</span>
+                  <ProvNumber
+                    id="audio.input.sample_rate"
+                    kind={noisyAudio.isDemoData ? 'DEMO' : 'Terukur'}
+                    compact
+                  >
+                    {noisyAudio.sampleRate.toLocaleString('id-ID')} Hz
+                  </ProvNumber>
+                  <span>)</span>
+                </span>
+              ) : (
+                <ProvNumber id="audio.input.sample_rate" missingReason="Belum ada berkas audio">
+                  –
+                </ProvNumber>
+              )}
             </div>
             <div className="text-[11.5px] text-[var(--text-secondary)]">
               {isLiveMicSource
-                ? 'Sumber: Mikrofon Langsung'
+                ? 'Sumber: Mikrofon Laptop'
                 : noisyAudio?.isDemoData
                   ? 'Sumber: DEMO DATA'
                   : noisyAudio
                     ? 'Sumber: Berkas Lokal'
-                    : 'Siap unggah atau rekam'}
+                    : 'Siap unggah atau rekam mikrofon'}
             </div>
           </div>
 
           <div>
             <div className="text-[11.5px] text-[var(--text-secondary)]">Status Dataset EEG</div>
             <div className="mt-0.5 font-mono text-[13px] font-medium text-[var(--text-primary)]">
-              {eegDataset
-                ? `${eegDataset.name} (${eegDataset.channelNames.length} ch)`
-                : 'Belum ada dataset EEG'}
+              {eegDataset ? (
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  <span data-prov-ignore="true">{eegDataset.name}</span>
+                  <ProvNumber
+                    id="eeg.dataset.channels"
+                    kind={eegDataset.isSyntheticCalibration ? 'DEMO' : 'Terukur'}
+                    compact
+                  >
+                    {eegDataset.channelNames.length} ch
+                  </ProvNumber>
+                </span>
+              ) : (
+                'Belum ada dataset EEG'
+              )}
             </div>
             <div className="text-[11.5px] text-[var(--text-secondary)]">
-              {eegDataset
-                ? eegDataset.isSyntheticCalibration
-                  ? 'DEMO DATA (Kalibrasi Non-Fisiologis)'
-                  : `Offline · ${eegDataset.samplingRateHz} Hz`
-                : 'Unggah CSV / EDF pada menu EEG'}
+              {eegDataset ? (
+                eegDataset.isSyntheticCalibration ? (
+                  'DEMO DATA (Kalibrasi Non-Fisiologis)'
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    Offline ·{' '}
+                    <ProvNumber id="eeg.dataset.fs" kind="Terukur" compact>
+                      {eegDataset.samplingRateHz} Hz
+                    </ProvNumber>
+                  </span>
+                )
+              ) : (
+                'Unggah CSV / EDF pada menu EEG'
+              )}
             </div>
           </div>
 
@@ -101,9 +137,16 @@ export const Overview: React.FC<OverviewProps> = ({
               {appMode === 'interpretation' ? 'Mode Interpretasi (Indonesia)' : 'Mode Kode (Python)'}
             </div>
             <div className="text-[11.5px] text-[var(--text-secondary)]">
-              {audioResults.length > 0
-                ? `${audioResults.length} metode audio dievaluasi`
-                : 'Belum ada eksekusi perbandingan'}
+              {audioResults.length > 0 ? (
+                <span className="inline-flex items-center gap-1">
+                  <ProvNumber id="eval.methods.count" kind="Dihitung" compact>
+                    {audioResults.length}
+                  </ProvNumber>{' '}
+                  metode audio dievaluasi
+                </span>
+              ) : (
+                'Belum ada eksekusi perbandingan'
+              )}
             </div>
           </div>
 

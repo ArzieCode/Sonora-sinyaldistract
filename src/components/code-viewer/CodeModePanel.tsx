@@ -194,7 +194,7 @@ raw_filtered = raw.copy().filter(
 data = raw_filtered.get_data(picks=["${eegChannel}"])[0] * 1e6  # konversi ke µV
 freqs, psd = welch(data, fs=fs, nperseg=min(512, len(data)))
 
-bands = {"Delta": (0.5, 4), "Theta": (4, 8), "Alpha": (8, 13), "Beta": (13, 30), "Gamma": (30, 45)}
+bands = {"Delta": (0.5, 4), "Theta": (4, 8), "Alpha": (8, 13), "Beta": (13, 30), "Gamma": (30, 40)}
 band_power = {
     name: np.trapezoid(psd[(freqs >= f0) & (freqs < f1)], freqs[(freqs >= f0) & (freqs < f1)])
     for name, (f0, f1) in bands.items() if f1 < fs / 2
@@ -267,6 +267,32 @@ freqs = np.fft.rfftfreq(len(x_q), d=1.0 / fs)`,
     };
   }
 
+  if (activePage === 'params') {
+    return {
+      title: 'Implementasi Backend — Registri Parameter Terpusat (params.yaml) & Provenance',
+      libraries: 'Express · js-yaml · REST JSON',
+      formula: 'GET /api/params → params.yaml,   GET /api/provenance/{id} → ProvenanceRecord',
+      parametersSummary: 'Sumber tunggal konstanta DSP, status optimasi, rumus LaTeX, dan daftar pustaka IEEE.',
+      ioExplanation:
+        'Input: berkas params.yaml di root proyek dan pendaftaran metrik runtime POST /api/provenance/batch. Output: objek JSON parameter, rujukan, dan jejak perhitungan.',
+      steps: [
+        'Baca dan parse berkas params.yaml saat server Express dimulai.',
+        'Sajikan seluruh konstanta DSP dan daftar referensi IEEE melalui GET /api/params.',
+        'Layani audit asal-usul tiap angka dashboard lewat GET /api/provenance/:id.',
+      ],
+      code: `import fs from "node:fs";
+import { load as loadYaml } from "js-yaml";
+
+const paramsDoc = loadYaml(fs.readFileSync("params.yaml", "utf8"));
+app.get("/api/params", (_req, res) => res.json(paramsDoc));
+app.get("/api/provenance/:id", (req, res) => {
+  const item = provenanceStore.get(req.params.id);
+  if (!item) return res.status(404).json({ error: "Not found" });
+  return res.json(item);
+});`,
+    };
+  }
+
   return {
     title: 'Implementasi Python — FastAPI Backend Endpoint Skeleton',
     libraries: 'FastAPI · NumPy · SciPy · MNE-Python · SoundFile',
@@ -329,7 +355,7 @@ export const CodeModePanel: React.FC<CodeModePanelProps> = (props) => {
       </div>
 
       {/* Formula & Parameter Context */}
-      <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div data-prov-ignore="true" className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             Rumus Matematis &amp; Konfigurasi Aktif

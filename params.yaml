@@ -1,0 +1,569 @@
+version: "1.0.0"
+project: "SONORA — Signal Observation, Noise Optimization & Response Analysis"
+updated_at: "2026-12-11"
+
+references:
+  - id: ref_1
+    ieee: '[1] M. Berouti, R. Schwartz, and J. Makhoul, "Enhancement of speech corrupted by acoustic noise," in Proc. IEEE Int. Conf. Acoustics, Speech, and Signal Processing (ICASSP), Washington, DC, USA, Apr. 1979, pp. 208–211, doi: 10.1109/ICASSP.1979.1170788.'
+    short: "Berouti et al. (1979) — Spectral Subtraction Oversubtraction α & Floor β"
+  - id: ref_2
+    ieee: '[2] S. F. Boll, "Suppression of acoustic noise in speech using spectral subtraction," IEEE Trans. Acoust., Speech, Signal Process., vol. 27, no. 2, pp. 113–120, Apr. 1979, doi: 10.1109/TASSP.1979.1163209.'
+    short: "Boll (1979) — STFT Spectral Subtraction"
+  - id: ref_3
+    ieee: '[3] A. V. Oppenheim and R. W. Schafer, Discrete-Time Signal Processing, 3rd ed. Upper Saddle River, NJ, USA: Prentice-Hall, 2010.'
+    short: "Oppenheim & Schafer (2010) — FIR Windowed-Sinc, FFT, STFT & Pole-Zero Stability"
+  - id: ref_4
+    ieee: '[4] S. Butterworth, "On the theory of filter amplifiers," Experimental Wireless and the Wireless Engineer, vol. 7, no. 85, pp. 536–541, Oct. 1930.'
+    short: "Butterworth (1930) — Maximally Flat IIR Filter"
+  - id: ref_5
+    ieee: '[5] P. D. Welch, "The use of fast Fourier transform for the estimation of power spectra: A method based on time averaging over short, modified periodograms," IEEE Trans. Audio Electroacoust., vol. 15, no. 2, pp. 70–73, Jun. 1967, doi: 10.1109/TAU.1967.1161901.'
+    short: "Welch (1967) — Periodogram Averaging PSD"
+  - id: ref_6
+    ieee: '[6] D. L. Schomer and F. H. Lopes da Silva, Eds., Niedermeyer''s Electroencephalography: Basic Principles, Clinical Applications, and Related Fields, 7th ed. New York, NY, USA: Oxford Univ. Press, 2017.'
+    short: "Niedermeyer & da Silva (2017) — EEG Frequency Bands (0.5–40 Hz)"
+  - id: ref_7
+    ieee: '[7] A. H. Shoeb, "Application of machine learning to epileptic seizure onset detection and treatment," Ph.D. dissertation, Massachusetts Inst. Technol., Cambridge, MA, USA, 2009 (CHB-MIT Scalp EEG Database / PhysioNet).'
+    short: "Shoeb (2009) — CHB-MIT EDF EEG Recording Standard (256 Hz)"
+  - id: ref_8
+    ieee: '[8] M. J. Crosse, G. M. Di Liberto, A. Bednar, and E. C. Lalor, "The Multivariate Temporal Response Function (mTRF) Toolbox: A MATLAB toolbox for relating neural signals to continuous stimuli," Frontiers in Human Neuroscience, vol. 10, Art. no. 604, Nov. 2016, doi: 10.3389/fnhum.2016.00604.'
+    short: "Crosse et al. (2016) — mTRF Ridge Regularization & Lag Window"
+  - id: ref_9
+    ieee: '[9] N. Ding and J. Z. Simon, "Neural coding of continuous speech in auditory cortex during monaural and dichotic listening," J. Neurophysiol., vol. 107, no. 1, pp. 78–89, Jan. 2012, doi: 10.1152/jn.00297.2011.'
+    short: "Ding & Simon (2012) — Speech Envelope Tracking (1–12 Hz)"
+  - id: ref_10
+    ieee: '[10] Audio Engineering Society, "AES17-2020: AES standard method for digital audio engineering — Measurement of digital audio equipment," New York, NY, USA, 2020 (dBFS = 20·log10(RMS / 1.0)).'
+    short: "AES17-2020 — Digital Audio dBFS & RMS Measurement"
+  - id: ref_11
+    ieee: '[11] J. G. Proakis and D. G. Manolakis, Digital Signal Processing: Principles, Algorithms, and Applications, 4th ed. Upper Saddle River, NJ, USA: Pearson, 2007.'
+    short: "Proakis & Manolakis (2007) — Sampling, Quantization & Real-Time Block Latency"
+  - id: ref_12
+    ieee: '[12] P. Virtanen et al., "SciPy 1.0: fundamental algorithms for scientific computing in Python," Nature Methods, vol. 17, pp. 261–272, Feb. 2020 (Second-Order Sections sosfiltfilt & Welch coherence).'
+    short: "Virtanen et al. (2020) — SciPy Zero-Phase SOS Filtering"
+
+parameters:
+  # --- Audio Pipeline ---
+  - id: param.audio.default_fs
+    module: audio
+    label: "Frekuensi Cuplik Default Audio (Fs)"
+    value: 16000
+    unit: "Hz"
+    status: "final"
+    reason: "16 kHz memberikan batas Nyquist 8 kHz yang mencakup seluruh pita bicara manusia (300–3400 Hz) serta harmonik vokal dengan beban komputasi rendah untuk simulasi blok real-time."
+    reference_ids: ["ref_1", "ref_11"]
+    code_ref: "src/dsp/scenarios.ts::buildScenarioAPair"
+
+  - id: param.audio.block_size
+    module: audio
+    label: "Ukuran Blok Pemrosesan Audio"
+    value: 1024
+    unit: "sampel"
+    status: "final"
+    reason: "Ukuran blok 1024 sampel (pangkat dua optimal untuk FFT Radix-2) menghasilkan latensi blok 64 ms pada 16 kHz dan ~23,2 ms pada 44,1 kHz sehingga memadai untuk pengujian Real-Time Factor (RTF < 1)."
+    reference_ids: ["ref_3", "ref_11"]
+    code_ref: "src/dsp/blockProcessor.ts::runThreeMethodComparison"
+
+  - id: param.audio.stft_window
+    module: audio
+    label: "Jendela Analisis STFT & FFT"
+    value: "hann"
+    unit: "fungsi jendela"
+    status: "final"
+    reason: "Jendela Hann memenuhi kondisi Constant Overlap-Add (COLA) pada overlap 50% dan 75% serta menekan kebocoran spektral (sidelobe −31,5 dB)."
+    reference_ids: ["ref_2", "ref_3"]
+    code_ref: "src/dsp/fft.ts::computeStftSpectrogram"
+
+  - id: param.audio.stft_fft_size
+    module: audio
+    label: "Ukuran FFT Spektrogram Audio"
+    value: 1024
+    unit: "sampel"
+    status: "final"
+    reason: "Memberikan resolusi frekuensi Δf = Fs / 1024 (15,625 Hz pada 16 kHz) yang cukup tajam untuk memisahkan dengung 50 Hz dan harmoniknya pada spektrogram."
+    reference_ids: ["ref_3"]
+    code_ref: "src/pages/AudioProcessing.tsx::origSpec"
+
+  - id: param.audio.noise_segment_sec
+    module: audio
+    label: "Durasi Segmen Noise Awal (Skenario B)"
+    value: 2.0
+    unit: "s"
+    status: "nilai_awal"
+    reason: "Segmen hening/noise-only 2,0 detik di awal rekaman menyediakan ~60+ frame STFT (N=512, overlap 50%) agar varians estimasi spektrum noise |N̂(k)| stabil sebelum ucapan dimulai."
+    reference_ids: ["ref_2"]
+    code_ref: "src/dsp/spectralSubtraction.ts::estimateNoiseMagnitude"
+
+  - id: param.audio.scenario_a_snr_db
+    module: audio
+    label: "SNR Awal Default Skenario A (DEMO)"
+    value: 10
+    unit: "dB"
+    status: "nilai_awal"
+    reason: "SNR 10 dB merepresentasikan kondisi bising moderat yang umum digunakan sebagai titik acuan uji (dengan opsi pembandingan 0, 5, 10, 15 dB)."
+    reference_ids: ["ref_1", "ref_2"]
+    code_ref: "src/dsp/scenarios.ts::buildScenarioAPair"
+
+  - id: param.audio.band_low_hz
+    module: audio
+    label: "Batas Pita Energi Audio Rendah"
+    value: "20–300"
+    unit: "Hz"
+    status: "final"
+    reason: "Mencakup energi frekuensi rendah, getaran mekanis, dan interferensi jala-jala 50 Hz beserta harmonik awalnya."
+    reference_ids: ["ref_10", "ref_11"]
+    code_ref: "src/dsp/metrics.ts::computeAudioSpectralSummary"
+
+  - id: param.audio.band_mid_hz
+    module: audio
+    label: "Batas Pita Energi Audio Menengah"
+    value: "300–2000"
+    unit: "Hz"
+    status: "final"
+    reason: "Pita inti energi vokal, formans utama, dan kejelasan ucapan (speech intelligibility band)."
+    reference_ids: ["ref_1", "ref_10"]
+    code_ref: "src/dsp/metrics.ts::computeAudioSpectralSummary"
+
+  - id: param.audio.band_high_hz
+    module: audio
+    label: "Batas Pita Energi Audio Tinggi"
+    value: "2000–Nyquist"
+    unit: "Hz"
+    status: "final"
+    reason: "Mewakili komponen konsonan frikatif dan komponen noise spektrum lebar frekuensi tinggi di atas 2 kHz hingga Nyquist."
+    reference_ids: ["ref_10", "ref_11"]
+    code_ref: "src/dsp/metrics.ts::computeAudioSpectralSummary"
+
+  # --- FIR Filter ---
+  - id: param.fir.order
+    module: fir
+    label: "Orde Filter FIR (M)"
+    value: 48
+    unit: "orde (49 taps)"
+    status: "dioptimasi"
+    reason: "Orde genap M = 48 menghasilkan N = 49 koefisien simetris (Tipe I fase linear) dengan transisi roll-off cukup tajam dan delay grup tetap M/2 = 24 sampel tanpa lonjakan latensi besar."
+    reference_ids: ["ref_3"]
+    code_ref: "src/dsp/filters.ts::designFirKernel"
+
+  - id: param.fir.type
+    module: fir
+    label: "Tipe Filter FIR Default"
+    value: "lowpass"
+    unit: "mode"
+    status: "nilai_awal"
+    reason: "Low-pass dipilih sebagai baseline untuk meredam white noise frekuensi tinggi sambil menjaga komponen harmonik suara di bawah cutoff."
+    reference_ids: ["ref_3"]
+    code_ref: "src/App.tsx::firConfig"
+
+  - id: param.fir.cutoff_hz
+    module: fir
+    label: "Frekuensi Cutoff f₁ FIR"
+    value: 1200
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Menjaga energi harmonik fundamental dan forman pertama/kedua sambil menekan komponen noise broadband di atas 1200 Hz."
+    reference_ids: ["ref_3"]
+    code_ref: "src/App.tsx::firConfig"
+
+  - id: param.fir.cutoff_high_hz
+    module: fir
+    label: "Frekuensi Cutoff f₂ FIR (Band-pass/stop)"
+    value: 3400
+    unit: "Hz"
+    status: "final"
+    reason: "Batas atas standar pita teleponi/ucapan (300–3400 Hz) ketika mode band-pass/band-stop diaktifkan."
+    reference_ids: ["ref_1", "ref_10"]
+    code_ref: "src/App.tsx::firConfig"
+
+  - id: param.fir.window
+    module: fir
+    label: "Fungsi Jendela FIR"
+    value: "hamming"
+    unit: "fungsi jendela"
+    status: "final"
+    reason: "Jendela Hamming memberikan redaman sidelobe pertama sebesar −43 dB dengan lebar main-lobe lebih sempit dibanding Blackman pada orde M = 48."
+    reference_ids: ["ref_3"]
+    code_ref: "src/dsp/filters.ts::designFirKernel"
+
+  # --- IIR Butterworth ---
+  - id: param.iir.order
+    module: iir
+    label: "Orde Filter IIR Butterworth"
+    value: 4
+    unit: "orde"
+    status: "dioptimasi"
+    reason: "Orde 4 (dua biquad SOS kaskade untuk LP/HP atau empat biquad untuk BP/BS) mencapai kemiringan 24 dB/oktaf dengan pole stabil jauh di dalam |z| < 1 serta respons passband rata maksimal."
+    reference_ids: ["ref_4", "ref_12"]
+    code_ref: "src/dsp/filters.ts::designButterworthIir"
+
+  - id: param.iir.type
+    module: iir
+    label: "Tipe Filter IIR Default"
+    value: "bandpass"
+    unit: "mode"
+    status: "nilai_awal"
+    reason: "Band-pass membatasi sekaligus dengung frekuensi rendah (< 120 Hz, termasuk 50/60 Hz) dan desis frekuensi tinggi di atas f₂."
+    reference_ids: ["ref_4", "ref_12"]
+    code_ref: "src/App.tsx::iirConfig"
+
+  - id: param.iir.cutoff_hz
+    module: iir
+    label: "Frekuensi Cutoff f₁ IIR Butterworth"
+    value: 120
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Berada di atas frekuensi dengung jala-jala listrik 50/60 Hz dan harmonik ke-2 (100 Hz) untuk memblokir hum sambil menjaga frekuensi dasar vokal."
+    reference_ids: ["ref_4", "ref_7"]
+    code_ref: "src/App.tsx::iirConfig"
+
+  - id: param.iir.cutoff_high_hz
+    module: iir
+    label: "Frekuensi Cutoff f₂ IIR Butterworth"
+    value: 1400
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Mengisolasi pita energi ucapan dominan sambil memangkas noise frekuensi tinggi."
+    reference_ids: ["ref_4"]
+    code_ref: "src/App.tsx::iirConfig"
+
+  # --- Spectral Subtraction ---
+  - id: param.spectral.frame_size
+    module: spectral_subtraction
+    label: "Ukuran Frame STFT Spectral Subtraction"
+    value: 512
+    unit: "sampel"
+    status: "final"
+    reason: "Frame 512 sampel (32 ms pada 16 kHz) memenuhi asumsi stasioneritas lokal sinyal suara (20–40 ms) pada domain waktu-frekuensi."
+    reference_ids: ["ref_1", "ref_2"]
+    code_ref: "src/dsp/spectralSubtraction.ts::spectralSubtractChannel"
+
+  - id: param.spectral.overlap_ratio
+    module: spectral_subtraction
+    label: "Rasio Overlap Frame STFT"
+    value: 0.5
+    unit: "rasio (50%)"
+    status: "final"
+    reason: "Overlap 50% (hop = N/2) dengan jendela Hann menghasilkan rekonstruksi Weighted Overlap-Add (WOLA) yang mulus tanpa modulasi amplitudo periodik."
+    reference_ids: ["ref_2", "ref_3"]
+    code_ref: "src/dsp/spectralSubtraction.ts::spectralSubtractChannel"
+
+  - id: param.spectral.alpha
+    module: spectral_subtraction
+    label: "Faktor Oversubtraction (α)"
+    value: 1.8
+    unit: "tanpa satuan"
+    status: "nilai_awal"
+    reason: "Nilai awal interaktif α = 1,8 pada rentang Berouti 0,5–3,5; pada SNR rendah (~0 dB) aturan empiris Berouti α = 4 − (3/20)·SNR mencapai α_maks = 3,5 untuk menekan noise residual secara agresif."
+    reference_ids: ["ref_1", "ref_2"]
+    code_ref: "src/dsp/spectralSubtraction.ts::spectralSubtractChannel"
+
+  - id: param.spectral.alpha_berouti_max
+    module: spectral_subtraction
+    label: "Batas Atas α Berouti (SNR ≤ 0 dB)"
+    value: 3.5
+    unit: "tanpa satuan"
+    status: "final"
+    reason: "Batas maksimum faktor pengurangan spektral Berouti et al. (1979) pada kondisi SNR sangat rendah agar noise residual turun signifikan."
+    reference_ids: ["ref_1"]
+    code_ref: "src/pages/AudioProcessing.tsx::spectralConfig"
+
+  - id: param.spectral.beta
+    module: spectral_subtraction
+    label: "Lantai Spektral (β)"
+    value: 0.04
+    unit: "rasio magnitudo"
+    status: "final"
+    reason: "Menahan magnitudo keluaran minimal 4% dari estimasi noise |N̂(k)| sehingga mencegah pemotongan nol keras dan menekan artefak 'musical noise'."
+    reference_ids: ["ref_1"]
+    code_ref: "src/dsp/spectralSubtraction.ts::spectralSubtractChannel"
+
+  - id: param.spectral.percentile_min
+    module: spectral_subtraction
+    label: "Persentil Minimum Estimasi Noise"
+    value: 15
+    unit: "%"
+    status: "final"
+    reason: "Mengambil persentil ke-15 energi tiap bin frekuensi ketika mode 'Persentil Minimum' dipilih agar estimasi lantai noise tahan terhadap lonjakan sinyal target."
+    reference_ids: ["ref_1", "ref_2"]
+    code_ref: "src/dsp/spectralSubtraction.ts::estimateNoiseMagnitude"
+
+  # --- EEG Offline Module ---
+  - id: param.eeg.default_fs
+    module: eeg
+    label: "Frekuensi Cuplik Referensi EEG"
+    value: 256
+    unit: "Hz"
+    status: "final"
+    reason: "256 Hz merupakan frekuensi cuplik baku pada dataset EEG klinis CHB-MIT Scalp EEG (PhysioNet) dengan Nyquist 128 Hz."
+    reference_ids: ["ref_6", "ref_7"]
+    code_ref: "src/dsp/eegOffline.ts::parseCsvOrJsonEeg"
+
+  - id: param.eeg.notch_hz
+    module: eeg
+    label: "Frekuensi Notch Jala-jala EEG"
+    value: 50
+    unit: "Hz"
+    status: "final"
+    reason: "Interferensi elektromagnetik jala-jala listrik AC standar di Indonesia dan Eropa berada pada 50 Hz (pita evaluasi 48–52 Hz)."
+    reference_ids: ["ref_6", "ref_7"]
+    code_ref: "src/dsp/eegOffline.ts::runOfflineEegFiltering"
+
+  - id: param.eeg.cutoff_low_hz
+    module: eeg
+    label: "Batas Bawah Band-pass EEG (f₁)"
+    value: 1.0
+    unit: "Hz"
+    status: "final"
+    reason: "Menghilangkan drift elektroda DC dan artefak pergerakan sangat lambat (< 1 Hz) sebelum analisis spektral."
+    reference_ids: ["ref_6", "ref_7"]
+    code_ref: "src/App.tsx::eegFilterConfig"
+
+  - id: param.eeg.cutoff_high_hz
+    module: eeg
+    label: "Batas Atas Band-pass EEG (f₂)"
+    value: 40.0
+    unit: "Hz"
+    status: "final"
+    reason: "Membatasi analisis pada rentang fisiologis EEG 0,5–40 Hz sekaligus meredam interferensi jala-jala 50/60 Hz dan noise EMG frekuensi tinggi."
+    reference_ids: ["ref_6", "ref_7"]
+    code_ref: "src/App.tsx::eegFilterConfig"
+
+  - id: param.eeg.order
+    module: eeg
+    label: "Orde Filter Band-pass EEG"
+    value: 4
+    unit: "orde"
+    status: "final"
+    reason: "IIR Butterworth orde 4 dengan sosfiltfilt menghasilkan fase-nol yang mempertahankan bentuk puncak gelombang saraf dan latensi temporal."
+    reference_ids: ["ref_4", "ref_12"]
+    code_ref: "src/App.tsx::eegFilterConfig"
+
+  - id: param.eeg.welch_nperseg
+    module: eeg
+    label: "Panjang Segmen Welch PSD EEG"
+    value: 512
+    unit: "sampel"
+    status: "final"
+    reason: "Pada Fs = 256 Hz, segmen Welch 512 sampel (2 detik) berjendela Hann dengan overlap 50% menghasilkan resolusi spektral 0,5 Hz yang tepat memisahkan batas pita Delta mulai 0,5 Hz."
+    reference_ids: ["ref_5", "ref_6"]
+    code_ref: "src/dsp/eegOffline.ts::runOfflineEegFiltering"
+
+  - id: param.eeg.welch_overlap_ratio
+    module: eeg
+    label: "Overlap Welch PSD EEG"
+    value: 0.5
+    unit: "rasio (50%)"
+    status: "final"
+    reason: "Rekomendasi klasik Welch (1967) untuk meminimalkan varians estimasi kerapatan daya spektral dengan jendela Hann."
+    reference_ids: ["ref_5"]
+    code_ref: "src/dsp/fft.ts::computeWelchPsd"
+
+  - id: param.eeg.band_delta_hz
+    module: eeg
+    label: "Pita Frekuensi Delta"
+    value: "0.5–4"
+    unit: "Hz"
+    status: "final"
+    reason: "Definisi baku IFCN / Niedermeyer untuk aktivitas gelombang lambat Delta (0,5–4 Hz)."
+    reference_ids: ["ref_6"]
+    code_ref: "src/dsp/eegOffline.ts::EEG_BAND_DEFS"
+
+  - id: param.eeg.band_theta_hz
+    module: eeg
+    label: "Pita Frekuensi Theta"
+    value: "4–8"
+    unit: "Hz"
+    status: "final"
+    reason: "Definisi baku pita Theta (4–8 Hz) yang berkaitan dengan modulasi memori dan pemrosesan auditori lambat."
+    reference_ids: ["ref_6"]
+    code_ref: "src/dsp/eegOffline.ts::EEG_BAND_DEFS"
+
+  - id: param.eeg.band_alpha_hz
+    module: eeg
+    label: "Pita Frekuensi Alpha"
+    value: "8–13"
+    unit: "Hz"
+    status: "final"
+    reason: "Definisi baku pita Alpha (8–13 Hz), dominan di area oksipital/parietal saat relaksasi mata tertutup."
+    reference_ids: ["ref_6"]
+    code_ref: "src/dsp/eegOffline.ts::EEG_BAND_DEFS"
+
+  - id: param.eeg.band_beta_hz
+    module: eeg
+    label: "Pita Frekuensi Beta"
+    value: "13–30"
+    unit: "Hz"
+    status: "final"
+    reason: "Definisi baku pita Beta (13–30 Hz) yang berhubungan dengan atensi aktif dan pemrosesan sensorimotor."
+    reference_ids: ["ref_6"]
+    code_ref: "src/dsp/eegOffline.ts::EEG_BAND_DEFS"
+
+  - id: param.eeg.band_gamma_hz
+    module: eeg
+    label: "Pita Frekuensi Gamma (Rendah)"
+    value: "30–40"
+    unit: "Hz"
+    status: "final"
+    reason: "Batas pita Gamma rendah (30–40 Hz) agar tetap berada di bawah filter jala-jala 50 Hz dan batas band-pass EEG 0,5–40 Hz."
+    reference_ids: ["ref_6", "ref_7"]
+    code_ref: "src/dsp/eegOffline.ts::EEG_BAND_DEFS"
+
+  # --- Audio-EEG Relationship ---
+  - id: param.relationship.envelope_cutoff_hz
+    module: relationship
+    label: "Cutoff Low-pass Envelope Audio"
+    value: 12
+    unit: "Hz"
+    status: "final"
+    reason: "Envelope amplitudo ucapan yang dilacak korteks pendengaran berada pada modulasi lambat (< 12 Hz; pita Delta–Alpha)."
+    reference_ids: ["ref_8", "ref_9"]
+    code_ref: "src/dsp/relationship.ts::extractAudioEnvelope"
+
+  - id: param.relationship.max_lag_ms
+    module: relationship
+    label: "Rentang Lag Maksimum Korelasi Silang"
+    value: 500
+    unit: "ms"
+    status: "final"
+    reason: "Mengevaluasi korelasi pada jendela −500 ms hingga +500 ms untuk menangkap respons kortikal awal (50–250 ms) maupun latensi lanjutan."
+    reference_ids: ["ref_8", "ref_9"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  - id: param.relationship.trf_lag_min_ms
+    module: relationship
+    label: "Batas Awal Lag TRF"
+    value: 0
+    unit: "ms"
+    status: "final"
+    reason: "Model maju kausal (forward TRF) memprediksi EEG dari stimulus pada saat dan setelah onset stimulus (τ ≥ 0 ms)."
+    reference_ids: ["ref_8"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  - id: param.relationship.trf_lag_max_ms
+    module: relationship
+    label: "Batas Akhir Lag TRF"
+    value: 350
+    unit: "ms"
+    status: "final"
+    reason: "Jendela fisiologis 0–350 ms mencakup komponen Auditory Evoked Potential utama (N1/P2/N2) terhadap envelope akustik."
+    reference_ids: ["ref_8", "ref_9"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  - id: param.relationship.trf_steps
+    module: relationship
+    label: "Jumlah Basis Lag TRF"
+    value: 15
+    unit: "titik lag"
+    status: "final"
+    reason: "15 titik basis lag sepanjang 0–350 ms (resolusi ~25 ms) mencegah overfitting saat panjang rekaman terbatas."
+    reference_ids: ["ref_8"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  - id: param.relationship.trf_ridge_lambda
+    module: relationship
+    label: "Parameter Regularisasi Ridge TRF (λ)"
+    value: 1.0
+    unit: "tanpa satuan"
+    status: "nilai_awal"
+    reason: "Regularisasi Tikhonov λ·N·I menstabilkan invers matriks Toeplitz XᵀX karena sampel envelope berdekatan memiliki autokorelasi tinggi."
+    reference_ids: ["ref_8"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  - id: param.relationship.permutations
+    module: relationship
+    label: "Jumlah Iterasi Uji Permutasi Sirkular"
+    value: 60
+    unit: "permutasi"
+    status: "nilai_awal"
+    reason: "60 pergeseran sirkular membangun distribusi nol yang mempertahankan autokorelasi sinyal secara cepat dan interaktif di browser (p_min = 1/61 ≈ 0,016)."
+    reference_ids: ["ref_8"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  - id: param.relationship.coherence_band_hz
+    module: relationship
+    label: "Pita Evaluasi Koherensi Audio–EEG"
+    value: "1–12"
+    unit: "Hz"
+    status: "final"
+    reason: "Rentang frekuensi neural speech-envelope tracking (Delta, Theta, Alpha: 1–12 Hz) sesuai Ding & Simon (2012)."
+    reference_ids: ["ref_9"]
+    code_ref: "src/dsp/relationship.ts::runAudioEegRelationshipAnalysis"
+
+  # --- Signal Laboratory ---
+  - id: param.lab.sample_rate_hz
+    module: signal_lab
+    label: "Sampling Rate Default Lab Sinyal"
+    value: 1000
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Nyquist 500 Hz memudahkan demonstrasi aliasing saat f₁/f₂ dinaikkan melewati 500 Hz."
+    reference_ids: ["ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.freq1_hz
+    module: signal_lab
+    label: "Frekuensi Sinusoidal f₁ Default"
+    value: 40
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Frekuensi rendah yang aman jauh di bawah batas Nyquist default (500 Hz) dan cutoff 120 Hz."
+    reference_ids: ["ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.freq2_hz
+    module: signal_lab
+    label: "Frekuensi Komposit f₂ Default"
+    value: 260
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Berada di atas cutoff low-pass 120 Hz sehingga efek redaman filter langsung terlihat pada domain waktu & spektrum FFT."
+    reference_ids: ["ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.amplitude
+    module: signal_lab
+    label: "Amplitudo Sinyal Lab Default"
+    value: 0.8
+    unit: "norm"
+    status: "nilai_awal"
+    reason: "Memberi ruang head-room agar penambahan f₂ dan noise σ tidak langsung mengalami clipping."
+    reference_ids: ["ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.quantization_bits
+    module: signal_lab
+    label: "Resolusi Kuantisasi Default"
+    value: 8
+    unit: "bit"
+    status: "nilai_awal"
+    reason: "255 level kuantisasi cukup jelas untuk melihat perbandingan kesalahan kuantisasi saat slider diturunkan ke 2–4 bit."
+    reference_ids: ["ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.noise_std
+    module: signal_lab
+    label: "Simpangan Baku Noise Simulasi (σ)"
+    value: 0.25
+    unit: "norm"
+    status: "nilai_awal"
+    reason: "Memberikan derau acak yang teramati jelas pada gelombang dan lantai spektrum FFT."
+    reference_ids: ["ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.cutoff_hz
+    module: signal_lab
+    label: "Cutoff Filter Simulasi Lab"
+    value: 120
+    unit: "Hz"
+    status: "nilai_awal"
+    reason: "Memisahkan komponen f₁ (40 Hz) dari komponen f₂ (260 Hz)."
+    reference_ids: ["ref_3", "ref_11"]
+    code_ref: "src/App.tsx::labParams"
+
+  - id: param.lab.filter_order
+    module: signal_lab
+    label: "Orde Filter Simulasi Lab"
+    value: 32
+    unit: "orde"
+    status: "nilai_awal"
+    reason: "Orde FIR 32 memberi transisi yang cepat pada durasi simulasi 1 detik."
+    reference_ids: ["ref_3"]
+    code_ref: "src/App.tsx::labParams"

@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, Pause, Play, Square, Upload, Wand2 } from 'lucide-react';
 import { PlotlyChart } from '../components/charts/PlotlyChart';
+import { ProvNumber } from '../components/provenance/ProvNumber';
+import { useProvenance } from '../context/ProvenanceContext';
 import { MethodComparisonResult } from '../dsp/blockProcessor';
 import { computeStftSpectrogram } from '../dsp/fft';
 import { designDigitalFilter } from '../dsp/filters';
-import { downsampleWaveform } from '../dsp/metrics';
+import { computeAudioExtendedMetrics, downsampleWaveform } from '../dsp/metrics';
+import { buildAudioInputProvenance, buildComparisonProvenance } from '../dsp/provenance';
 import { DataScenario, SyntheticNoiseKind } from '../dsp/scenarios';
 import { SpectralSubtractionConfig } from '../dsp/spectralSubtraction';
 import { AudioSignalData, FilterConfig, FilterType, WindowType } from '../types/sonora';
@@ -167,6 +170,8 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
     [activeResult]
   );
 
+  const { registerRecords } = useProvenance();
+
   // Filter designs for FIR & IIR inspection
   const fs = noisyAudio?.sampleRate ?? 16000;
   const nyquist = Math.floor(fs / 2);
@@ -180,6 +185,56 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
     [iirConfig, fs]
   );
 
+  const extMetrics = useMemo(
+    () => (noisyAudio ? computeAudioExtendedMetrics(noisyAudio.samples, noisyAudio.sampleRate) : null),
+    [noisyAudio]
+  );
+
+  useEffect(() => {
+    const recs = buildAudioInputProvenance(
+      noisyAudio,
+      extMetrics,
+      scenario !== 'A' && !noisyAudio?.isDemoData && micLevelDb > -90 ? true : Boolean(noisyAudio && !noisyAudio.isDemoData && noisyAudio.id.startsWith('mic-')),
+      micLevelDb,
+      micLevelPct,
+      recordingDurationSec,
+      isRecording,
+      scenario,
+      syntheticSnrDb,
+      noiseSegmentSec,
+      firConfig,
+      iirConfig,
+      spectralConfig
+    );
+    const compRecs = buildComparisonProvenance(
+      results,
+      noisyAudio,
+      referenceAudio,
+      scenario,
+      1024,
+      noiseSegmentSec,
+      iirDesign.maxPoleMagnitude
+    );
+    registerRecords([...recs, ...compRecs]);
+  }, [
+    noisyAudio,
+    extMetrics,
+    micLevelDb,
+    micLevelPct,
+    recordingDurationSec,
+    isRecording,
+    scenario,
+    syntheticSnrDb,
+    noiseSegmentSec,
+    firConfig,
+    iirConfig,
+    spectralConfig,
+    results,
+    referenceAudio,
+    iirDesign.maxPoleMagnitude,
+    registerRecords,
+  ]);
+
   const unitTheta = useMemo(() => {
     const pts = 129;
     return {
@@ -191,6 +246,8 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
   const lineOrigColor = isDark ? '#98989F' : '#86868B';
   const lineProcColor = isDark ? '#4E8EF7' : '#3478F6';
   const lineAltColor = isDark ? '#38B87A' : '#30A46C';
+  const audioKind = noisyAudio?.isDemoData ? 'DEMO' : 'Terukur';
+  const calcOrDemoKind = noisyAudio?.isDemoData ? 'DEMO' : 'Dihitung';
 
   return (
     <div className="space-y-6">
@@ -270,9 +327,17 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               }`}
             >
               {isRecording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              {isRecording
-                ? `Berhenti (${recordingDurationSec.toFixed(1)}s)`
-                : 'Rekam Mikrofon'}
+              {isRecording ? (
+                <span>
+                  Berhenti (
+                  <ProvNumber id="audio.mic.recording_duration" kind="Terukur" compact>
+                    {recordingDurationSec.toFixed(1)}s
+                  </ProvNumber>
+                  )
+                </span>
+              ) : (
+                'Rekam Mikrofon'
+              )}
             </button>
           </div>
         </div>
@@ -283,37 +348,128 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
           <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-4 lg:col-span-7">
             <div>
               <div className="text-[11px] text-[var(--text-secondary)]">Berkas Aktif</div>
-              <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium text-[var(--text-primary)]">
+              <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium text-[var(--text-primary)]" data-prov-ignore="true">
                 {noisyAudio ? noisyAudio.name : '—'}
               </div>
             </div>
             <div>
               <div className="text-[11px] text-[var(--text-secondary)]">Sampling Rate</div>
               <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {noisyAudio ? `${noisyAudio.sampleRate.toLocaleString('id-ID')} Hz` : '—'}
+                {noisyAudio ? (
+                  <ProvNumber id="audio.input.sample_rate" kind={audioKind}>
+                    {noisyAudio.sampleRate.toLocaleString('id-ID')} Hz
+                  </ProvNumber>
+                ) : (
+                  <ProvNumber id="audio.input.sample_rate" missingReason="Belum ada berkas audio">–</ProvNumber>
+                )}
               </div>
             </div>
             <div>
               <div className="text-[11px] text-[var(--text-secondary)]">Durasi</div>
               <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {noisyAudio ? `${noisyAudio.durationSec.toFixed(2)} s` : '—'}
+                {noisyAudio ? (
+                  <ProvNumber id="audio.input.duration" kind={calcOrDemoKind}>
+                    {noisyAudio.durationSec.toFixed(2)} s
+                  </ProvNumber>
+                ) : (
+                  <ProvNumber id="audio.input.duration" missingReason="Belum ada berkas audio">–</ProvNumber>
+                )}
               </div>
             </div>
             <div>
               <div className="text-[11px] text-[var(--text-secondary)]">Kanal / Sampel</div>
               <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {noisyAudio
-                  ? `${noisyAudio.channels} ch · ${noisyAudio.samples.length.toLocaleString('id-ID')}`
-                  : '—'}
+                {noisyAudio ? (
+                  <span className="inline-flex flex-wrap items-center gap-1">
+                    <ProvNumber id="audio.input.channels" kind={audioKind} compact>
+                      {noisyAudio.channels} ch
+                    </ProvNumber>
+                    <span>·</span>
+                    <ProvNumber id="audio.input.sample_count" kind={audioKind} compact>
+                      {noisyAudio.samples.length.toLocaleString('id-ID')}
+                    </ProvNumber>
+                  </span>
+                ) : (
+                  <ProvNumber id="audio.input.sample_count" missingReason="Belum ada berkas audio">–</ProvNumber>
+                )}
+              </div>
+            </div>
+
+            {/* Acoustic Metrics Row: RMS, dBFS, ZCR, Dominant Freq, 3-Band Energy */}
+            <div className="col-span-full grid grid-cols-2 gap-2.5 border-t border-[var(--border)] pt-2.5 sm:grid-cols-5">
+              <div>
+                <div className="text-[10.5px] text-[var(--text-secondary)]">RMS / dBFS</div>
+                <div className="mt-0.5 font-mono text-[11.5px] font-semibold tabular-nums">
+                  {extMetrics ? (
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <ProvNumber id="audio.metric.rms" kind={calcOrDemoKind} compact>
+                        {extMetrics.rms.toFixed(4)}
+                      </ProvNumber>
+                      <ProvNumber id="audio.metric.dbfs" kind={calcOrDemoKind} compact>
+                        {extMetrics.dbfs.toFixed(1)} dBFS
+                      </ProvNumber>
+                    </span>
+                  ) : (
+                    <ProvNumber id="audio.metric.dbfs" missingReason="Belum ada audio">–</ProvNumber>
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10.5px] text-[var(--text-secondary)]">ZCR</div>
+                <div className="mt-0.5 font-mono text-[11.5px] font-semibold tabular-nums">
+                  {extMetrics ? (
+                    <ProvNumber id="audio.metric.zcr" kind={calcOrDemoKind}>
+                      {extMetrics.zcr.toFixed(4)}
+                    </ProvNumber>
+                  ) : (
+                    <ProvNumber id="audio.metric.zcr" missingReason="Belum ada audio">–</ProvNumber>
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10.5px] text-[var(--text-secondary)]">Frek. Dominan</div>
+                <div className="mt-0.5 font-mono text-[11.5px] font-semibold tabular-nums">
+                  {extMetrics && extMetrics.dominantFreqHz !== null ? (
+                    <ProvNumber id="audio.metric.dominant_freq" kind={calcOrDemoKind}>
+                      {extMetrics.dominantFreqHz.toFixed(1)} Hz
+                    </ProvNumber>
+                  ) : (
+                    <ProvNumber id="audio.metric.dominant_freq" missingReason="Belum ada puncak dominan">–</ProvNumber>
+                  )}
+                </div>
+              </div>
+              <div className="col-span-2">
+                <div data-prov-ignore="true" className="text-[10.5px] text-[var(--text-secondary)]">
+                  Energi 3 Pita (Rendah / Menengah / Tinggi)
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums">
+                  {extMetrics ? (
+                    <>
+                      <ProvNumber id="audio.metric.band_low_pct" kind={calcOrDemoKind} compact>
+                        {extMetrics.bandLowPct.toFixed(1)}%
+                      </ProvNumber>
+                      <ProvNumber id="audio.metric.band_mid_pct" kind={calcOrDemoKind} compact>
+                        {extMetrics.bandMidPct.toFixed(1)}%
+                      </ProvNumber>
+                      <ProvNumber id="audio.metric.band_high_pct" kind={calcOrDemoKind} compact>
+                        {extMetrics.bandHighPct.toFixed(1)}%
+                      </ProvNumber>
+                    </>
+                  ) : (
+                    <ProvNumber id="audio.metric.band_low_pct" missingReason="Belum ada audio">–</ProvNumber>
+                  )}
+                </div>
               </div>
             </div>
 
             {isRecording && (
               <div className="col-span-full mt-1 border-t border-[var(--border)] pt-2">
                 <div className="flex items-center justify-between text-[11.5px]">
-                  <span className="font-medium text-[var(--error)]">Level Masukan Mikrofon</span>
+                  <span className="font-medium text-[var(--error)]">Level Masukan Mikrofon Laptop</span>
                   <span className="font-mono tabular-nums text-[var(--text-primary)]">
-                    {micLevelDb.toFixed(1)} dBFS
+                    <ProvNumber id="audio.mic.level_dbfs" kind="Dihitung">
+                      {micLevelDb.toFixed(1)} dBFS
+                    </ProvNumber>
                   </span>
                 </div>
                 <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[var(--border)]">
@@ -380,7 +536,9 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 Stop
               </button>
               <span className="ml-auto font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
-                {playTimeSec.toFixed(2)} s / {noisyAudio ? noisyAudio.durationSec.toFixed(2) : '0.00'} s
+                <ProvNumber id="audio.input.duration" kind={calcOrDemoKind} compact>
+                  {playTimeSec.toFixed(2)} s / {noisyAudio ? noisyAudio.durationSec.toFixed(2) : '0.00'} s
+                </ProvNumber>
               </span>
             </div>
           </div>
@@ -403,6 +561,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             {scenario === 'A' && (
               <>
                 <select
+                  data-prov-ignore="true"
                   value={syntheticNoiseKind}
                   onChange={(e) => onChangeSyntheticNoise(e.target.value as SyntheticNoiseKind)}
                   className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[12px]"
@@ -410,16 +569,21 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                   <option value="white">White Noise</option>
                   <option value="hum50">Dengung 50 Hz</option>
                 </select>
-                <select
-                  value={syntheticSnrDb}
-                  onChange={(e) => onChangeSyntheticSnr(Number(e.target.value))}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[12px]"
-                >
-                  <option value={0}>SNR 0 dB</option>
-                  <option value={5}>SNR 5 dB</option>
-                  <option value={10}>SNR 10 dB</option>
-                  <option value={15}>SNR 15 dB</option>
-                </select>
+                <span className="inline-flex items-center gap-1" data-prov="audio.scenario.snr_db">
+                  <select
+                    value={syntheticSnrDb}
+                    onChange={(e) => onChangeSyntheticSnr(Number(e.target.value))}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[12px]"
+                  >
+                    <option value={0}>SNR 0 dB</option>
+                    <option value={5}>SNR 5 dB</option>
+                    <option value={10}>SNR 10 dB</option>
+                    <option value={15}>SNR 15 dB</option>
+                  </select>
+                  <ProvNumber id="audio.scenario.snr_db" kind="DEMO" compact>
+                    {syntheticSnrDb} dB
+                  </ProvNumber>
+                </span>
                 <button
                   type="button"
                   onClick={onApplyScenarioA}
@@ -442,7 +606,9 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                   onChange={(e) => onChangeNoiseSegmentSec(Number(e.target.value) || 2)}
                   className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[12px]"
                 />
-                <span className="text-[11.5px] text-[var(--text-secondary)]">detik</span>
+                <ProvNumber id="audio.scenario.noise_segment_sec" kind="Parameter" compact>
+                  {noiseSegmentSec} detik
+                </ProvNumber>
               </div>
             )}
           </div>
@@ -451,6 +617,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             type="button"
             disabled={!noisyAudio || isRunningComparison || isRecording}
             onClick={onRunProcessing}
+            data-prov-ignore="true"
             className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-45"
           >
             <Wand2 className="h-3.5 w-3.5" />
@@ -523,8 +690,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Orde Filter ({firConfig.order})
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Orde Filter</span>
+                <ProvNumber id="audio.fir.order" kind="Parameter" compact>
+                  M = {firConfig.order}
+                </ProvNumber>
               </label>
               <input
                 type="range"
@@ -537,8 +707,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Cutoff f₁ (Hz)
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Cutoff f₁ (Hz)</span>
+                <ProvNumber id="audio.fir.cutoff_hz" kind="Parameter" compact>
+                  {firConfig.cutoffHz} Hz
+                </ProvNumber>
               </label>
               <input
                 type="number"
@@ -550,8 +723,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Cutoff f₂ (Hz)
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Cutoff f₂ (Hz)</span>
+                <ProvNumber id="audio.fir.cutoff_high_hz" kind="Parameter" compact>
+                  {firConfig.cutoffHighHz} Hz
+                </ProvNumber>
               </label>
               <input
                 type="number"
@@ -582,8 +758,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Orde Butterworth ({iirConfig.order})
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Orde Butterworth</span>
+                <ProvNumber id="audio.iir.order" kind="Parameter" compact>
+                  {iirConfig.order}
+                </ProvNumber>
               </label>
               <input
                 type="range"
@@ -596,7 +775,12 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Cutoff f₁ (Hz)</label>
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Cutoff f₁ (Hz)</span>
+                <ProvNumber id="audio.iir.cutoff_hz" kind="Parameter" compact>
+                  {iirConfig.cutoffHz} Hz
+                </ProvNumber>
+              </label>
               <input
                 type="number"
                 min={20}
@@ -607,7 +791,12 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Cutoff f₂ (Hz)</label>
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Cutoff f₂ (Hz)</span>
+                <ProvNumber id="audio.iir.cutoff_high_hz" kind="Parameter" compact>
+                  {iirConfig.cutoffHighHz} Hz
+                </ProvNumber>
+              </label>
               <input
                 type="number"
                 min={iirConfig.cutoffHz + 20}
@@ -624,8 +813,14 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         {activeMethod === 'spectral' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Ukuran Frame STFT</label>
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Ukuran Frame STFT</span>
+                <ProvNumber id="audio.spectral.frame_size" kind="Parameter" compact>
+                  {spectralConfig.frameSize}
+                </ProvNumber>
+              </label>
               <select
+                data-prov="audio.spectral.frame_size"
                 value={spectralConfig.frameSize}
                 onChange={(e) =>
                   onUpdateSpectral({
@@ -641,8 +836,14 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Overlap</label>
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Overlap</span>
+                <ProvNumber id="audio.spectral.overlap_ratio" kind="Parameter" compact>
+                  {Math.round(spectralConfig.overlapRatio * 100)}%
+                </ProvNumber>
+              </label>
               <select
+                data-prov="audio.spectral.overlap_ratio"
                 value={spectralConfig.overlapRatio}
                 onChange={(e) =>
                   onUpdateSpectral({ overlapRatio: Number(e.target.value) as 0.5 | 0.75 })
@@ -654,8 +855,16 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Faktor Pengurangan α ({spectralConfig.subtractionFactor.toFixed(1)})
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Faktor Pengurangan α</span>
+                <span className="inline-flex items-center gap-1">
+                  <ProvNumber id="audio.spectral.alpha" kind="Parameter" compact>
+                    {spectralConfig.subtractionFactor.toFixed(1)}
+                  </ProvNumber>
+                  <ProvNumber id="audio.spectral.beta" kind="Parameter" compact>
+                    β=0.04
+                  </ProvNumber>
+                </span>
               </label>
               <input
                 type="range"
@@ -668,10 +877,14 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Sumber Estimasi Noise
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Sumber Estimasi Noise</span>
+                <ProvNumber id="param.spectral.percentile_min" kind="Parameter" compact>
+                  15%
+                </ProvNumber>
               </label>
               <select
+                data-prov="param.spectral.percentile_min"
                 value={spectralConfig.noiseSource}
                 onChange={(e) =>
                   onUpdateSpectral({
@@ -789,7 +1002,15 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 Diagram Pole–Zero Bidang-Z (IIR Butterworth)
               </h3>
               <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-                Stabilitas sistem terpenuhi bila seluruh pole (×) berada di dalam lingkaran satuan |z| &lt; 1 (maks |p| = {iirDesign.maxPoleMagnitude.toFixed(4)}).
+                Stabilitas sistem terpenuhi bila seluruh pole (×) berada di dalam lingkaran satuan{' '}
+                <ProvNumber id="audio.iir.max_pole_mag" kind="Rujukan" compact>
+                  |z| &lt; 1
+                </ProvNumber>{' '}
+                (maks |p| ={' '}
+                <ProvNumber id="audio.iir.max_pole_mag" kind="Dihitung" compact>
+                  {iirDesign.maxPoleMagnitude.toFixed(4)}
+                </ProvNumber>
+                ).
               </p>
               <PlotlyChart
                 isDark={isDark}
@@ -868,9 +1089,14 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
 
         {/* Original Spectrogram */}
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Spektrogram STFT Sebelum Pemrosesan
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+              Spektrogram STFT Sebelum Pemrosesan
+            </h3>
+            <ProvNumber id="param.audio.stft_fft_size" kind="Parameter" compact>
+              N={1024}
+            </ProvNumber>
+          </div>
           <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
             Distribusi energi waktu-frekuensi sinyal masukan asli (dB).
           </p>
@@ -900,13 +1126,22 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
 
         {/* Processed Spectrogram */}
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Spektrogram STFT Sesudah Pemrosesan
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+              Spektrogram STFT Sesudah Pemrosesan
+            </h3>
+            <ProvNumber id="param.audio.stft_window" kind="Parameter" compact>
+              Hann
+            </ProvNumber>
+          </div>
           <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-            {activeResult
-              ? `Output metode: ${activeResult.methodLabel}`
-              : 'Klik "Proses & Bandingkan 3 Metode" untuk melihat spektrogram hasil reduksi noise.'}
+            {activeResult ? (
+              <span data-prov-ignore="true">Output metode: {activeResult.methodLabel}</span>
+            ) : (
+              <span data-prov-ignore="true">
+                Klik &ldquo;Proses &amp; Bandingkan 3 Metode&rdquo; untuk melihat spektrogram hasil reduksi noise.
+              </span>
+            )}
           </p>
           {procSpec ? (
             <PlotlyChart

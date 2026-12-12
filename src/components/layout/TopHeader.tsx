@@ -1,5 +1,6 @@
 import React from 'react';
-import { BookText, Code2, Menu, Moon, Sun } from 'lucide-react';
+import { BookText, Code2, Menu, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useProvenance } from '../../context/ProvenanceContext';
 import { AppMode, NavPageId } from '../../types/sonora';
 
 interface TopHeaderProps {
@@ -26,6 +27,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onToggleTheme,
   onOpenMobileMenu,
 }) => {
+  const { auditMode, toggleAuditMode } = useProvenance();
+
   return (
     <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 py-2.5 backdrop-blur-sm sm:px-6">
       {/* Left: Mobile menu + Title & Breadcrumb */}
@@ -51,8 +54,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </div>
       </div>
 
-      {/* Right: Processing Status + Mode Switch + Theme Toggle */}
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+      {/* Right: Processing Status + Mode Audit + Mode Switch + Theme Toggle */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5">
         <div className="hidden items-center gap-2 text-[12px] text-[var(--text-secondary)] xl:flex">
           <span
             className={
@@ -62,6 +65,20 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             {processingStatus}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={toggleAuditMode}
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+            auditMode
+              ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]'
+          }`}
+          title="Sorot seluruh angka dengan asal-usul dan pindai angka tanpa rujukan"
+        >
+          <ShieldCheck className="h-3.5 w-3.5" />
+          Mode Audit
+        </button>
 
         {/* Two Application Modes Switch */}
         <div
