@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Plotly from 'plotly.js-dist-min';
+import { getCssVar } from '../../utils/themeVars';
 
 interface PlotlyChartProps {
   data: Plotly.Data[];
@@ -9,6 +10,23 @@ interface PlotlyChartProps {
   height?: number;
   showGrid?: boolean;
   isDark?: boolean;
+}
+
+interface HoverReadout {
+  label: string;
+  xText: string;
+  yText: string;
+  matchHint: string;
+}
+
+interface PlotlyPointEvent {
+  points?: Array<{
+    x?: string | number | Date;
+    y?: string | number | Date;
+    z?: number;
+    data?: { name?: string; type?: string };
+    curveNumber?: number;
+  }>;
 }
 
 export const PlotlyChart: React.FC<PlotlyChartProps> = ({
@@ -21,16 +39,20 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
   isDark = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<HoverReadout | null>(null);
 
   useEffect(() => {
-    const el = containerRef.current;
+    const el = containerRef.current as (HTMLDivElement & {
+      on?: (ev: string, cb: (d: PlotlyPointEvent) => void) => void;
+      removeAllListeners?: (ev: string) => void;
+    }) | null;
     if (!el) return;
 
-    const bg = isDark ? '#1B1C20' : '#FFFFFF';
-    const textPrimary = isDark ? '#F5F5F7' : '#1D1D1F';
-    const textSecondary = isDark ? '#98989F' : '#86868B';
-    const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(29,29,31,0.07)';
-    const borderColor = isDark ? '#2E3038' : '#D2D2D7';
+    const bg = getCssVar('--surface', isDark ? '#172B3B' : '#FFFFFF');
+    const textPrimary = getCssVar('--text-primary', isDark ? '#F3EBD6' : '#2B3A47');
+    const textSecondary = getCssVar('--text-secondary', isDark ? '#BFD0DC' : '#5E6E7B');
+    const borderColor = getCssVar('--border', isDark ? '#2C4A61' : '#EADFC8');
+    const gridColor = isDark ? 'rgba(243, 235, 214, 0.10)' : 'rgba(31, 78, 107, 0.10)';
 
     const baseAxis = {
       showgrid: showGrid,
@@ -38,19 +60,21 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
       zerolinecolor: borderColor,
       linecolor: borderColor,
       mirror: false,
-      tickfont: { family: '"IBM Plex Mono", monospace', size: 10.5, color: textSecondary },
-      title: { font: { family: '"Plus Jakarta Sans", sans-serif', size: 11, color: textSecondary } },
+      tickfont: { family: '"IBM Plex Mono", monospace', size: 11, color: textSecondary },
+      title: { font: { family: '"Nunito", sans-serif', size: 12, color: textSecondary } },
     };
 
     const mergedLayout: Partial<Plotly.Layout> = {
       paper_bgcolor: bg,
       plot_bgcolor: bg,
       font: {
-        family: '"Plus Jakarta Sans", -apple-system, sans-serif',
+        family: '"Nunito", sans-serif',
         color: textPrimary,
-        size: 11.5,
+        size: 12.5,
       },
-      margin: { l: 54, r: 18, t: 28, b: 42 },
+      bargap: 0.36,
+      bargroupgap: 0.18,
+      margin: { l: 56, r: 18, t: 28, b: 44 },
       height,
       autosize: true,
       xaxis: { ...baseAxis, ...layout.xaxis },
@@ -61,14 +85,14 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
         y: 1.02,
         xanchor: 'right',
         x: 1,
-        font: { family: '"Plus Jakarta Sans", sans-serif', size: 11, color: textPrimary },
+        font: { family: '"Nunito", sans-serif', size: 11.5, color: textPrimary },
         bgcolor: 'transparent',
         ...layout.legend,
       },
       hoverlabel: {
         bgcolor: bg,
         bordercolor: borderColor,
-        font: { family: '"IBM Plex Mono", monospace', size: 11, color: textPrimary },
+        font: { family: '"IBM Plex Mono", monospace', size: 11.5, color: textPrimary },
       },
       ...layout,
     };
@@ -87,7 +111,51 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
       ...config,
     };
 
-    Plotly.react(el, data, mergedLayout, mergedConfig);
+    const styledData = data.map((trace) => {
+      if (trace.type === 'bar') {
+        return {
+          ...trace,
+          marker: {
+            cornerradius: 8,
+            ...(trace.marker ?? {}),
+          },
+        } as Plotly.Data;
+      }
+      return trace;
+    });
+
+    Plotly.react(el, styledData, mergedLayout, mergedConfig);
+
+    const handleInspect = (ev: PlotlyPointEvent) => {
+      const pt = ev?.points?.[0];
+      if (!pt) return;
+      const traceName = pt.data?.name || 'Seri Sinyal';
+      const xRaw = pt.x;
+      const xText =
+        typeof xRaw === 'number'
+          ? Number.isInteger(xRaw)
+            ? String(xRaw)
+            : xRaw.toFixed(3)
+          : String(xRaw ?? '–');
+      const yVal = pt.z !== undefined ? pt.z : pt.y;
+      const yText =
+        typeof yVal === 'number'
+          ? Math.abs(yVal) > 0 && Math.abs(yVal) < 0.001
+            ? yVal.toExponential(2)
+            : yVal.toFixed(3)
+          : String(yVal ?? '–');
+      const totalTraces = data.length;
+      const matchHint =
+        totalTraces > 1
+          ? `Perbandingan ${totalTraces} kurva aktif`
+          : 'Titik inspeksi terukur';
+      setHoverInfo({ label: traceName, xText, yText, matchHint });
+    };
+
+    el.removeAllListeners?.('plotly_hover');
+    el.removeAllListeners?.('plotly_click');
+    el.on?.('plotly_hover', handleInspect);
+    el.on?.('plotly_click', handleInspect);
   }, [data, layout, config, height, showGrid, isDark]);
 
   useEffect(() => {
@@ -103,5 +171,30 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     };
   }, []);
 
-  return <div ref={containerRef} className={`w-full overflow-hidden ${className}`} />;
+  return (
+    <div className={`w-full overflow-hidden ${className}`}>
+      <div ref={containerRef} className="w-full overflow-hidden" />
+      <div
+        data-prov-ignore="true"
+        className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-secondary)]"
+      >
+        {hoverInfo ? (
+          <>
+            <span>
+              <strong className="text-[var(--heading)]">{hoverInfo.label}</strong> · X:{' '}
+              <strong className="text-[var(--text-primary)]">{hoverInfo.xText}</strong> · Nilai:{' '}
+              <strong className="text-[var(--accent-text)]">{hoverInfo.yText}</strong>
+            </span>
+            <span className="font-sans font-semibold text-[var(--text-secondary)]">
+              {hoverInfo.matchHint}
+            </span>
+          </>
+        ) : (
+          <span className="font-sans">
+            Arahkan kursor atau sentuh grafik untuk inspeksi nilai waktu, label seri, dan perbandingan.
+          </span>
+        )}
+      </div>
+    </div>
+  );
 };

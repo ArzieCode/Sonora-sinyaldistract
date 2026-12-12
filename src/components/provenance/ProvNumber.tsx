@@ -78,14 +78,14 @@ export const ProvNumber: React.FC<ProvNumberProps> = ({
           openProvenance(id);
         }
       }}
-      className={`inline-flex cursor-pointer items-center gap-1 rounded transition-all hover:opacity-85 focus:outline-hidden focus:ring-1 focus:ring-[var(--accent)] ${
-        auditMode ? 'ring-2 ring-amber-400/90 bg-amber-500/10 px-1' : ''
+      className={`inline-flex cursor-pointer items-center gap-1 rounded-lg transition-opacity duration-150 hover:opacity-85 ${
+        auditMode ? 'ring-2 ring-[var(--accent-warm)] bg-[var(--accent-warm)]/15 px-1' : ''
       } ${className}`}
     >
       <span>{children}</span>
       <span
         data-prov-ignore="true"
-        className={`inline-flex items-center rounded border px-1 py-0 font-sans text-[9.5px] font-semibold leading-[14px] tracking-tight ${style.cls} ${
+        className={`inline-flex items-center rounded-full border px-1.5 py-0 font-sans text-[10px] font-bold leading-[15px] tracking-tight ${style.cls} ${
           compact ? 'ml-0.5' : ''
         }`}
       >

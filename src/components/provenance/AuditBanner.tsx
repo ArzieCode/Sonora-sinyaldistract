@@ -18,41 +18,44 @@ export const AuditBanner: React.FC<AuditBannerProps> = ({ activePage }) => {
   return (
     <div
       data-prov-ignore="true"
-      className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-[12.5px]"
+      className="sonora-card-alt sonora-accent-warm p-4 text-[13px]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">
           {cleanAudit ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
           ) : (
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-coral-text)]" />
           )}
           <div>
-            <div className="font-semibold text-[var(--text-primary)]">
+            <div
+              className="font-semibold text-[var(--heading)]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
               Mode Audit Aktif — Seluruh Angka Berasal-Usul Disorot
             </div>
             <div className="mt-0.5 text-[var(--text-secondary)]">
               Elemen <code className="font-mono">[data-prov]</code> terdeteksi:{' '}
-              <strong className="font-mono text-[var(--text-primary)]">
+              <strong className="font-mono text-[var(--heading)]">
                 {auditReport.totalProvElements}
               </strong>{' '}
               · ID belum terdaftar:{' '}
-              <strong className="font-mono text-[var(--text-primary)]">
+              <strong className="font-mono text-[var(--heading)]">
                 {auditReport.missingRegistryCount}
               </strong>{' '}
               · Angka tanpa lencana di halaman aktif:{' '}
               <strong
                 className={`font-mono ${
                   auditReport.unbadgedNumberStrings.length === 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-red-600 dark:text-red-400'
+                    ? 'text-[var(--success)]'
+                    : 'text-[var(--error)]'
                 }`}
               >
                 {auditReport.unbadgedNumberStrings.length}
               </strong>
             </div>
             {auditReport.unbadgedNumberStrings.length > 0 && (
-              <div className="mt-1.5 text-[11.5px] text-red-700 dark:text-red-300">
+              <div className="mt-1.5 text-[12px] font-semibold text-[var(--error)]">
                 Temuan teks berangka tanpa <code className="font-mono">data-prov</code>:{' '}
                 {auditReport.unbadgedNumberStrings.join(' | ')}
               </div>
@@ -64,7 +67,7 @@ export const AuditBanner: React.FC<AuditBannerProps> = ({ activePage }) => {
           <button
             type="button"
             onClick={() => runDomAuditScan()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+            className="sonora-pill-ocean inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Pindai Ulang
@@ -72,7 +75,7 @@ export const AuditBanner: React.FC<AuditBannerProps> = ({ activePage }) => {
           <button
             type="button"
             onClick={() => exportActivePageProvenance(activePage, 'json')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+            className="sonora-pill-coral inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
           >
             <Download className="h-3.5 w-3.5" />
             Provenance JSON
@@ -80,7 +83,7 @@ export const AuditBanner: React.FC<AuditBannerProps> = ({ activePage }) => {
           <button
             type="button"
             onClick={() => exportActivePageProvenance(activePage, 'csv')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+            className="sonora-pill-coral inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
           >
             <Download className="h-3.5 w-3.5" />
             Provenance CSV

@@ -7,6 +7,7 @@ import { filterAudioChannel } from '../dsp/filters';
 import { buildLabProvenance } from '../dsp/provenance';
 import { spectralSubtractChannel } from '../dsp/spectralSubtraction';
 import { LabTopicId, SignalLabParams } from '../types/sonora';
+import { getCssVar } from '../utils/themeVars';
 
 interface SignalLaboratoryProps {
   params: SignalLabParams;
@@ -115,25 +116,43 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
   const nyquist = params.sampleRateHz / 2;
   const isAliasing = params.freq1Hz >= nyquist || params.freq2Hz >= nyquist;
 
-  const linePrimary = isDark ? '#4E8EF7' : '#3478F6';
-  const lineMuted = isDark ? '#98989F' : '#86868B';
-  const lineAlt = isDark ? '#38B87A' : '#30A46C';
+  const plotColors = useMemo(() => {
+    void isDark;
+    return {
+      primary: getCssVar('--signal-denoised', '#1B9AAA'),
+      muted: getCssVar('--signal-noisy', '#5E6E7B'),
+      alt: getCssVar('--signal-reference', '#4C8F47'),
+    };
+  }, [isDark]);
+
+  const linePrimary = plotColors.primary;
+  const lineMuted = plotColors.muted;
+  const lineAlt = plotColors.alt;
 
   return (
     <div className="space-y-6">
+      {/* Permanent DEMO / Simulation Banner */}
+      <div
+        role="status"
+        className="sonora-demo-banner flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[13.5px] font-bold"
+      >
+        <span>SIMULASI EDUKASIONAL · Sinyal di laboratorium ini dibangkitkan secara sintetis untuk pembelajaran DSP</span>
+        <span className="font-mono text-[12px] uppercase tracking-wider opacity-95">DEMO DATA</span>
+      </div>
+
       {/* Topic Bar & Simulation Disclaimer */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b sonora-divider pb-4">
           <div>
-            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+            <h2 className="text-[20px] text-[var(--heading)]">
               Laboratorium Sinyal Interaktif (Simulasi Edukasional)
             </h2>
-            <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
               Seluruh sinyal yang dibangkitkan di sini adalah <strong>sinyal simulasi matematis</strong> untuk pembelajaran DSP, bukan rekaman EEG fisiologis nyata.
             </p>
           </div>
           {isAliasing && (
-            <span className="rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-3 py-1.5 text-[12px] font-semibold text-[var(--warning)]">
+            <span className="rounded-full border-2 border-[var(--accent-warm)] bg-[var(--accent-warm)]/20 px-3.5 py-1 text-[12.5px] font-bold text-[var(--heading)]">
               Peringatan Aliasing · f ≥ Fs/
               <span data-prov-ignore="true">2</span> (
               <ProvNumber id="lab.metric.nyquist" kind="Dihitung" compact>
@@ -151,10 +170,10 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
               key={t.id}
               type="button"
               onClick={() => onUpdateParams({ topic: t.id })}
-              className={`rounded-xl border px-3.5 py-2 text-[12.5px] font-medium transition-colors ${
+              className={`rounded-full border-2 px-4 py-1.5 text-[12.5px] font-bold transition-colors duration-150 ${
                 params.topic === t.id
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                  : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--accent-text)] bg-[var(--accent-text)] text-white'
+                  : 'border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {t.label}
@@ -318,7 +337,7 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
                     filterOrder: e.target.value === 'FIR' ? 32 : 4,
                   })
                 }
-                className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 text-[12px]"
+                className="sonora-select px-3 py-1 text-[12px]"
               >
                 <option value="FIR">FIR</option>
                 <option value="IIR">IIR</option>
@@ -337,110 +356,140 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
         </div>
       </section>
 
-      {/* Immediate Live Visualizations */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Domain Waktu (
-            <ProvNumber id="lab.param.fs" kind="DEMO" compact>
-              0–0.25 detik
-            </ProvNumber>{' '}
-            pertama)
-          </h3>
-          <PlotlyChart
-            isDark={isDark}
-            height={235}
-            data={[
-              {
-                x: sim.time.slice(0, Math.floor(params.sampleRateHz * 0.25)),
-                y: Array.from(sim.clean.slice(0, Math.floor(params.sampleRateHz * 0.25))),
-                type: 'scatter',
-                mode: 'lines',
-                name: 'Sinyal Ideal',
-                line: { color: lineAlt, width: 1.2, dash: 'dot' },
-              },
-              {
-                x: sim.time.slice(0, Math.floor(params.sampleRateHz * 0.25)),
-                y: Array.from(sim.noisy.slice(0, Math.floor(params.sampleRateHz * 0.25))),
-                type: 'scatter',
-                mode: 'lines',
-                name: 'Sinyal + Noise',
-                line: { color: lineMuted, width: 1.1 },
-              },
-              {
-                x: sim.time.slice(0, Math.floor(params.sampleRateHz * 0.25)),
-                y: Array.from(sim.activeVec.slice(0, Math.floor(params.sampleRateHz * 0.25))),
-                type: 'scatter',
-                mode: 'lines',
-                name: 'Hasil Simulasi Aktif',
-                line: { color: linePrimary, width: 1.7 },
-              },
-            ]}
-            layout={{
-              xaxis: { title: { text: 'Waktu (detik)' } },
-              yaxis: { title: { text: 'Amplitudo' } },
-            }}
-          />
+      {/* Immediate Live Visualizations + Cream Legend Card */}
+      <section className="space-y-4">
+        <div className="sonora-card-cream flex flex-wrap items-center gap-4 px-5 py-3 text-[13px]" data-prov-ignore="true">
+          <span className="font-bold text-[var(--heading)]">Legenda Kurva Simulasi:</span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: lineAlt }} />
+            Sinyal Ideal
+          </span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: lineMuted }} />
+            Sinyal + Noise / Sebelum Proses
+          </span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: linePrimary }} />
+            Hasil Simulasi Aktif
+          </span>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Spektrum Magnitudo FFT (
-            <ProvNumber id="lab.metric.nyquist" kind="Dihitung" compact>
-              0–{nyquist} Hz
-            </ProvNumber>
-            )
-          </h3>
-          <PlotlyChart
-            isDark={isDark}
-            height={235}
-            data={[
-              {
-                x: sim.fftRaw.frequencies,
-                y: sim.fftRaw.magnitudeLinear,
-                type: 'scatter',
-                mode: 'lines',
-                name: 'Sebelum Proses',
-                line: { color: lineMuted, width: 1.2 },
-              },
-              {
-                x: sim.fftActive.frequencies,
-                y: sim.fftActive.magnitudeLinear,
-                type: 'scatter',
-                mode: 'lines',
-                name: 'Sesudah Proses',
-                line: { color: linePrimary, width: 1.7 },
-              },
-            ]}
-            layout={{
-              xaxis: { title: { text: 'Frekuensi (Hz)' } },
-              yaxis: { title: { text: 'Magnitudo Linear' } },
-            }}
-          />
-        </div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="sonora-card sonora-accent-coral p-5">
+            <h3 className="text-[16.5px] text-[var(--heading)]">
+              <span data-prov-ignore="true">Gambar 1. </span>
+              Domain Waktu (
+              <ProvNumber id="lab.param.fs" kind="DEMO" compact>
+                0–0.25 detik
+              </ProvNumber>{' '}
+              pertama)
+            </h3>
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+              Perbandingan gelombang ideal, sinyal bising, dan hasil pemrosesan simulasi secara langsung.
+            </p>
+            <PlotlyChart
+              isDark={isDark}
+              height={235}
+              data={[
+                {
+                  x: sim.time.slice(0, Math.floor(params.sampleRateHz * 0.25)),
+                  y: Array.from(sim.clean.slice(0, Math.floor(params.sampleRateHz * 0.25))),
+                  type: 'scatter',
+                  mode: 'lines',
+                  name: 'Sinyal Ideal',
+                  line: { color: lineAlt, width: 1.3, dash: 'dot' },
+                },
+                {
+                  x: sim.time.slice(0, Math.floor(params.sampleRateHz * 0.25)),
+                  y: Array.from(sim.noisy.slice(0, Math.floor(params.sampleRateHz * 0.25))),
+                  type: 'scatter',
+                  mode: 'lines',
+                  name: 'Sinyal + Noise',
+                  line: { color: lineMuted, width: 1.2 },
+                },
+                {
+                  x: sim.time.slice(0, Math.floor(params.sampleRateHz * 0.25)),
+                  y: Array.from(sim.activeVec.slice(0, Math.floor(params.sampleRateHz * 0.25))),
+                  type: 'scatter',
+                  mode: 'lines',
+                  name: 'Hasil Simulasi Aktif',
+                  line: { color: linePrimary, width: 1.8 },
+                },
+              ]}
+              layout={{
+                xaxis: { title: { text: 'Waktu (detik)' } },
+                yaxis: { title: { text: 'Amplitudo' } },
+              }}
+            />
+          </div>
 
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 xl:col-span-2">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Spektrogram STFT Sinyal Simulasi
-          </h3>
-          <PlotlyChart
-            isDark={isDark}
-            height={220}
-            data={[
-              {
-                x: sim.stft.times,
-                y: sim.stft.frequencies,
-                z: sim.stft.zDb,
-                type: 'heatmap',
-                colorscale: 'Viridis',
-                colorbar: { thickness: 10, title: { text: 'dB' } },
-              },
-            ]}
-            layout={{
-              xaxis: { title: { text: 'Waktu (detik)' } },
-              yaxis: { title: { text: 'Frekuensi (Hz)' } },
-            }}
-          />
+          <div className="sonora-card sonora-accent-warm p-5">
+            <h3 className="text-[16.5px] text-[var(--heading)]">
+              <span data-prov-ignore="true">Gambar 2. </span>
+              Spektrum Magnitudo FFT (
+              <ProvNumber id="lab.metric.nyquist" kind="Dihitung" compact>
+                0–{nyquist} Hz
+              </ProvNumber>
+              )
+            </h3>
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+              Distribusi magnitudo frekuensi satu sisi sebelum dan sesudah kuantisasi atau filtering digital.
+            </p>
+            <PlotlyChart
+              isDark={isDark}
+              height={235}
+              data={[
+                {
+                  x: sim.fftRaw.frequencies,
+                  y: sim.fftRaw.magnitudeLinear,
+                  type: 'scatter',
+                  mode: 'lines',
+                  name: 'Sebelum Proses',
+                  line: { color: lineMuted, width: 1.3 },
+                },
+                {
+                  x: sim.fftActive.frequencies,
+                  y: sim.fftActive.magnitudeLinear,
+                  type: 'scatter',
+                  mode: 'lines',
+                  name: 'Sesudah Proses',
+                  line: { color: linePrimary, width: 1.8 },
+                },
+              ]}
+              layout={{
+                xaxis: { title: { text: 'Frekuensi (Hz)' } },
+                yaxis: { title: { text: 'Magnitudo Linear' } },
+              }}
+            />
+          </div>
+
+          <div className="sonora-card sonora-accent-ocean p-5 xl:col-span-2">
+            <h3 className="text-[16.5px] text-[var(--heading)]">
+              <span data-prov-ignore="true">Gambar 3. </span>
+              Spektrogram STFT Sinyal Simulasi
+            </h3>
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+              Peta energi waktu-frekuensi (dB) untuk mengamati kestabilan spektral komponen f₁ dan f₂ sepanjang simulasi.
+            </p>
+            <PlotlyChart
+              isDark={isDark}
+              height={220}
+              data={[
+                {
+                  x: sim.stft.times,
+                  y: sim.stft.frequencies,
+                  z: sim.stft.zDb,
+                  type: 'heatmap',
+                  colorscale: 'Viridis',
+                  colorbar: { thickness: 10, title: { text: 'dB' } },
+                },
+              ]}
+              layout={{
+                xaxis: { title: { text: 'Waktu (detik)' } },
+                yaxis: { title: { text: 'Frekuensi (Hz)' } },
+              }}
+            />
+          </div>
         </div>
       </section>
     </div>

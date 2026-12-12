@@ -38,13 +38,13 @@ export const ParametersAndReferences: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
+      <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b sonora-divider pb-4">
           <div>
-            <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
+            <h2 className="text-[20px] text-[var(--heading)]">
               Parameter Terpusat (params.yaml) &amp; Rujukan IEEE
             </h2>
-            <p className="mt-1 max-w-4xl text-[13px] text-[var(--text-secondary)]">
+            <p className="mt-1 max-w-4xl text-[14px] text-[var(--text-secondary)]">
               Seluruh konstanta DSP pada SONORA dipusatkan dalam <code className="font-mono">params.yaml</code> dan disajikan melalui <code className="font-mono">GET /api/params</code>. Klik lencana parameter mana pun untuk membuka detail rumus dan alasan ilmiahnya.
             </p>
           </div>
@@ -53,7 +53,7 @@ export const ParametersAndReferences: React.FC = () => {
             <button
               type="button"
               onClick={() => exportActivePageProvenance('params', 'json')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+              className="sonora-pill-ocean inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px]"
             >
               <Download className="h-3.5 w-3.5" />
               Ekspor JSON
@@ -61,7 +61,7 @@ export const ParametersAndReferences: React.FC = () => {
             <button
               type="button"
               onClick={() => exportActivePageProvenance('params', 'csv')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+              className="sonora-pill-coral inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px]"
             >
               <Download className="h-3.5 w-3.5" />
               Ekspor CSV
@@ -76,10 +76,10 @@ export const ParametersAndReferences: React.FC = () => {
               key={m}
               type="button"
               onClick={() => setSelectedModule(m)}
-              className={`rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+              className={`rounded-full border-2 px-3.5 py-1.5 text-[12.5px] font-bold transition-colors duration-150 ${
                 selectedModule === m
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                  : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--accent-text)] bg-[var(--accent-text)] text-white'
+                  : 'border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {MODULE_LABELS[m] ?? m}
@@ -90,26 +90,26 @@ export const ParametersAndReferences: React.FC = () => {
         {/* Parameters Table */}
         <div className="mt-4 overflow-x-auto">
           {!paramsDoc ? (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-[13px] text-[var(--text-secondary)]">
+            <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4 text-[14px] text-[var(--text-secondary)]">
               Memuat daftar parameter dari <code className="font-mono">/api/params</code>…
             </div>
           ) : (
-            <table className="w-full border-collapse text-left text-[12.5px]">
+            <table className="w-full border-collapse text-left text-[13.5px]">
               <thead>
-                <tr className="border-b border-[var(--border)] text-[var(--text-secondary)]">
-                  <th className="py-2.5 pr-3 font-medium">Parameter</th>
-                  <th className="px-3 py-2.5 font-medium">Nilai &amp; Satuan</th>
-                  <th className="px-3 py-2.5 font-medium">Status</th>
-                  <th className="px-3 py-2.5 font-medium">Rujukan</th>
-                  <th className="pl-3 py-2.5 font-medium">Alasan Pemilihan</th>
+                <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
+                  <th className="py-2.5 pr-3 font-bold">Parameter</th>
+                  <th className="px-3 py-2.5 font-bold">Nilai &amp; Satuan</th>
+                  <th className="px-3 py-2.5 font-bold">Status</th>
+                  <th className="px-3 py-2.5 font-bold">Rujukan</th>
+                  <th className="pl-3 py-2.5 font-bold">Alasan Pemilihan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-[var(--divider)]">
                 {filteredParams.map((p) => (
                   <tr key={p.id} className="align-top">
                     <td className="py-3 pr-3">
-                      <div className="font-medium text-[var(--text-primary)]">{p.label}</div>
-                      <div className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                      <div className="font-semibold text-[var(--heading)]">{p.label}</div>
+                      <div className="mt-0.5 font-mono text-[11.5px] text-[var(--text-secondary)]">
                         {p.id}
                       </div>
                     </td>
@@ -120,14 +120,14 @@ export const ParametersAndReferences: React.FC = () => {
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                           STATUS_STYLE[p.status] ?? STATUS_STYLE.nilai_awal
                         }`}
                       >
                         {p.status}
                       </span>
                     </td>
-                    <td className="px-3 py-3 font-mono text-[11.5px] whitespace-nowrap">
+                    <td className="px-3 py-3 font-mono text-[12px] whitespace-nowrap">
                       {p.reference_ids.map((rid, i) => (
                         <span key={rid}>
                           {i > 0 ? ', ' : ''}
@@ -137,7 +137,7 @@ export const ParametersAndReferences: React.FC = () => {
                         </span>
                       ))}
                     </td>
-                    <td className="pl-3 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                    <td className="pl-3 py-3 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       {p.reason}
                     </td>
                   </tr>
@@ -149,8 +149,8 @@ export const ParametersAndReferences: React.FC = () => {
       </section>
 
       {/* IEEE Bibliography */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs">
-        <h3 className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+      <section className="sonora-card-alt sonora-accent-warm p-5 sm:p-6">
+        <h3 className="text-[18px] text-[var(--heading)]">
           Daftar Rujukan Ilmiah (Format IEEE)
         </h3>
         <div className="mt-3 space-y-2.5">
@@ -158,9 +158,9 @@ export const ParametersAndReferences: React.FC = () => {
             <div
               key={ref.id}
               data-prov-ignore="true"
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-[12.5px] leading-relaxed"
+              className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[13.5px] leading-relaxed"
             >
-              <span className="mr-2 font-mono text-[11px] font-semibold text-[var(--accent)]">
+              <span className="mr-2 font-mono text-[12px] font-semibold text-[var(--accent-text)]">
                 ({ref.id})
               </span>
               <span className="text-[var(--text-primary)]">{ref.ieee}</span>

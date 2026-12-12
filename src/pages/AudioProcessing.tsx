@@ -11,6 +11,7 @@ import { buildAudioInputProvenance, buildComparisonProvenance } from '../dsp/pro
 import { DataScenario, SyntheticNoiseKind } from '../dsp/scenarios';
 import { SpectralSubtractionConfig } from '../dsp/spectralSubtraction';
 import { AudioSignalData, FilterConfig, FilterType, WindowType } from '../types/sonora';
+import { getCssVar } from '../utils/themeVars';
 
 interface AudioProcessingProps {
   noisyAudio: AudioSignalData | null;
@@ -243,14 +244,35 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
     };
   }, []);
 
-  const lineOrigColor = isDark ? '#98989F' : '#86868B';
-  const lineProcColor = isDark ? '#4E8EF7' : '#3478F6';
-  const lineAltColor = isDark ? '#38B87A' : '#30A46C';
+  const plotColors = useMemo(() => {
+    void isDark;
+    return {
+      orig: getCssVar('--signal-noisy', '#5E6E7B'),
+      proc: getCssVar('--signal-denoised', '#1B9AAA'),
+      alt: getCssVar('--signal-reference', '#4C8F47'),
+      coral: getCssVar('--signal-coral', '#E0506A'),
+    };
+  }, [isDark]);
+
+  const lineOrigColor = plotColors.orig;
+  const lineProcColor = plotColors.proc;
+  const lineAltColor = plotColors.alt;
+  const lineCoralColor = plotColors.coral;
   const audioKind = noisyAudio?.isDemoData ? 'DEMO' : 'Terukur';
   const calcOrDemoKind = noisyAudio?.isDemoData ? 'DEMO' : 'Dihitung';
 
   return (
     <div className="space-y-6">
+      {/* Permanent DEMO DATA Banner */}
+      {noisyAudio?.isDemoData && (
+        <div
+          role="status"
+          className="sonora-demo-banner flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[13.5px] font-bold"
+        >
+          <span>DATA DEMO AKTIF · Sinyal uji Skenario {scenario} sedang digunakan</span>
+          <span className="font-mono text-[12px] uppercase tracking-wider opacity-95">DEMO DATA</span>
+        </div>
+      )}
       <audio
         ref={audioElRef}
         src={currentPlaybackUrl}
@@ -259,20 +281,20 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
       />
 
       {/* A. AUDIO INPUT & PLAYBACK CONTROLS */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
+      <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b sonora-divider pb-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[20px] text-[var(--heading)]">
                 A. Input Audio &amp; Kontrol Pemutaran
               </h2>
               {noisyAudio?.isDemoData && (
-                <span className="text-[11.5px] font-semibold text-[var(--warning)]">
+                <span className="rounded-full bg-[var(--demo-bg)] px-3 py-0.5 text-[11.5px] font-bold text-[var(--demo-text)]">
                   DEMO DATA
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
               Unggah berkas WAV/MP3/FLAC, tangkap sinyal mikrofon langsung, atau gunakan data demonstrasi terkendali.
             </p>
           </div>
@@ -281,7 +303,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             <button
               type="button"
               onClick={() => noisyInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-4 py-2 text-[13px] font-bold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent)]"
             >
               <Upload className="h-3.5 w-3.5" />
               Unggah Audio
@@ -301,7 +323,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             <button
               type="button"
               onClick={() => refInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-4 py-2 text-[13px] font-bold text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
             >
               Referensi Bersih (Opsional)
             </button>
@@ -320,10 +342,8 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             <button
               type="button"
               onClick={isRecording ? onStopRecording : onStartRecording}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[12.5px] font-medium text-white transition-colors ${
-                isRecording
-                  ? 'bg-[var(--error)] hover:opacity-90'
-                  : 'bg-[var(--accent)] hover:opacity-90'
+              className={`inline-flex items-center gap-2 px-4 py-2 text-[13px] ${
+                isRecording ? 'sonora-pill-coral' : 'sonora-pill-ocean'
               }`}
             >
               {isRecording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -345,7 +365,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         {/* Metadata & Playback Bar */}
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Audio Info */}
-          <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-4 lg:col-span-7">
+          <div className="grid grid-cols-2 gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4 sm:grid-cols-4 lg:col-span-7">
             <div>
               <div className="text-[11px] text-[var(--text-secondary)]">Berkas Aktif</div>
               <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium text-[var(--text-primary)]" data-prov-ignore="true">
@@ -483,19 +503,19 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
           </div>
 
           {/* Playback Compare Controls */}
-          <div className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 lg:col-span-5">
+          <div className="flex flex-col justify-between rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-[var(--text-primary)]">
+              <span className="text-[13px] font-bold text-[var(--heading)]">
                 Pemutaran Perbandingan Audio
               </span>
 
-              <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5">
+              <div className="inline-flex rounded-full border-2 border-[var(--border)] bg-[var(--surface)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setPlaybackTrack('original')}
-                  className={`rounded-md px-2.5 py-1 text-[11.5px] font-medium ${
+                  className={`rounded-full px-3 py-1 text-[12px] font-bold transition-colors duration-150 ${
                     playbackTrack === 'original'
-                      ? 'bg-[var(--accent)] text-white'
+                      ? 'bg-[var(--accent-text)] text-white'
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
@@ -505,9 +525,9 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                   type="button"
                   disabled={!activeResult}
                   onClick={() => setPlaybackTrack('processed')}
-                  className={`rounded-md px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40 ${
+                  className={`rounded-full px-3 py-1 text-[12px] font-bold transition-colors duration-150 disabled:opacity-40 ${
                     playbackTrack === 'processed'
-                      ? 'bg-[var(--accent)] text-white'
+                      ? 'bg-[var(--accent-text)] text-white'
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
@@ -516,12 +536,12 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={!currentPlaybackUrl}
                 onClick={handlePlayPause}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)] disabled:opacity-40"
+                className="sonora-pill-ocean inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] disabled:opacity-40"
               >
                 {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {isPlaying ? 'Jeda' : 'Putar'}
@@ -530,12 +550,12 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 type="button"
                 disabled={!currentPlaybackUrl}
                 onClick={handleStopPlayback}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-bold text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--text-primary)] disabled:opacity-40"
               >
                 <Square className="h-3.5 w-3.5" />
                 Stop
               </button>
-              <span className="ml-auto font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
+              <span className="ml-auto font-mono text-[12.5px] tabular-nums text-[var(--text-secondary)]">
                 <ProvNumber id="audio.input.duration" kind={calcOrDemoKind} compact>
                   {playTimeSec.toFixed(2)} s / {noisyAudio ? noisyAudio.durationSec.toFixed(2) : '0.00'} s
                 </ProvNumber>
@@ -545,13 +565,13 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         </div>
 
         {/* Scenario / Demo Data Quick Config */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-[12.5px]">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-medium text-[var(--text-primary)]">Skenario Uji:</span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] px-4 py-3 text-[13px]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-bold text-[var(--heading)]">Skenario Uji:</span>
             <select
               value={scenario}
               onChange={(e) => onSelectScenario(e.target.value as DataScenario)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[12px]"
+              className="sonora-select max-w-full px-3.5 py-1.5 text-[12.5px]"
             >
               <option value="A">Skenario A — Referensi Bersih + Noise Sintetis (DEMO DATA)</option>
               <option value="B">Skenario B — Rekaman Bising Nyata (Segmen Noise Awal)</option>
@@ -564,16 +584,16 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                   data-prov-ignore="true"
                   value={syntheticNoiseKind}
                   onChange={(e) => onChangeSyntheticNoise(e.target.value as SyntheticNoiseKind)}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[12px]"
+                  className="sonora-select-coral px-3.5 py-1.5 text-[12.5px]"
                 >
                   <option value="white">White Noise</option>
                   <option value="hum50">Dengung 50 Hz</option>
                 </select>
-                <span className="inline-flex items-center gap-1" data-prov="audio.scenario.snr_db">
+                <span className="inline-flex items-center gap-1.5" data-prov="audio.scenario.snr_db">
                   <select
                     value={syntheticSnrDb}
                     onChange={(e) => onChangeSyntheticSnr(Number(e.target.value))}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[12px]"
+                    className="sonora-select px-3.5 py-1.5 font-mono text-[12.5px]"
                   >
                     <option value={0}>SNR 0 dB</option>
                     <option value={5}>SNR 5 dB</option>
@@ -587,7 +607,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 <button
                   type="button"
                   onClick={onApplyScenarioA}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[12px] font-medium text-[var(--accent)] hover:border-[var(--accent)]"
+                  className="rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-bold text-[var(--accent-text)] transition-colors duration-150 hover:border-[var(--accent)]"
                 >
                   Terapkan Sinyal Uji
                 </button>
@@ -604,7 +624,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                   step={0.5}
                   value={noiseSegmentSec}
                   onChange={(e) => onChangeNoiseSegmentSec(Number(e.target.value) || 2)}
-                  className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[12px]"
+                  className="w-16 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-center font-mono text-[12.5px]"
                 />
                 <ProvNumber id="audio.scenario.noise_segment_sec" kind="Parameter" compact>
                   {noiseSegmentSec} detik
@@ -618,7 +638,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             disabled={!noisyAudio || isRunningComparison || isRecording}
             onClick={onRunProcessing}
             data-prov-ignore="true"
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-45"
+            className="sonora-pill-coral inline-flex items-center gap-2 px-5 py-2 text-[13px] disabled:opacity-45"
           >
             <Wand2 className="h-3.5 w-3.5" />
             {isRunningComparison ? 'Memproses 3 Metode…' : 'Proses & Bandingkan 3 Metode'}
@@ -627,18 +647,18 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
       </section>
 
       {/* B. NOISE REDUCTION METHOD CONFIGURATION */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+      <section className="sonora-card-alt sonora-accent-coral p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b sonora-divider pb-3">
           <div>
-            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+            <h2 className="text-[20px] text-[var(--heading)]">
               B. Metode Reduksi Noise Digital
             </h2>
-            <p className="text-[12.5px] text-[var(--text-secondary)]">
+            <p className="text-[14px] text-[var(--text-secondary)]">
               Atur parameter untuk Filter FIR, Filter IIR Butterworth, dan Spectral Subtraction.
             </p>
           </div>
 
-          <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1">
+          <div className="inline-flex flex-wrap rounded-full border-2 border-[var(--border)] bg-[var(--surface)] p-1">
             {(
               [
                 { id: 'fir', label: '1. Filter FIR' },
@@ -650,9 +670,9 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => onChangeActiveMethod(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors whitespace-nowrap ${
+                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors duration-150 whitespace-nowrap ${
                   activeMethod === tab.id
-                    ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
+                    ? 'bg-[var(--accent-text)] text-white'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -665,11 +685,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         {activeMethod === 'fir' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Jenis Filter</label>
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Jenis Filter</label>
               <select
                 value={firConfig.type}
                 onChange={(e) => onUpdateFir({ type: e.target.value as FilterType })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 text-[13px]"
               >
                 <option value="lowpass">Low-pass</option>
                 <option value="highpass">High-pass</option>
@@ -678,11 +698,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Fungsi Window</label>
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Fungsi Window</label>
               <select
                 value={firConfig.windowType}
                 onChange={(e) => onUpdateFir({ windowType: e.target.value as WindowType })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 text-[13px]"
               >
                 <option value="hamming">Hamming</option>
                 <option value="hann">Hann</option>
@@ -719,7 +739,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 max={nyquist - 50}
                 value={firConfig.cutoffHz}
                 onChange={(e) => onUpdateFir({ cutoffHz: Number(e.target.value) || 200 })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
               />
             </div>
             <div>
@@ -736,7 +756,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 disabled={firConfig.type === 'lowpass' || firConfig.type === 'highpass'}
                 value={firConfig.cutoffHighHz}
                 onChange={(e) => onUpdateFir({ cutoffHighHz: Number(e.target.value) || 3000 })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px] disabled:opacity-45"
+                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px] disabled:opacity-45"
               />
             </div>
           </div>
@@ -745,11 +765,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         {activeMethod === 'iir' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">Jenis Filter</label>
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">Jenis Filter</label>
               <select
                 value={iirConfig.type}
                 onChange={(e) => onUpdateIir({ type: e.target.value as FilterType })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 text-[13px]"
               >
                 <option value="bandpass">Band-pass</option>
                 <option value="highpass">High-pass</option>
@@ -787,7 +807,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 max={nyquist - 50}
                 value={iirConfig.cutoffHz}
                 onChange={(e) => onUpdateIir({ cutoffHz: Number(e.target.value) || 120 })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
               />
             </div>
             <div>
@@ -804,7 +824,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 disabled={iirConfig.type === 'lowpass' || iirConfig.type === 'highpass'}
                 value={iirConfig.cutoffHighHz}
                 onChange={(e) => onUpdateIir({ cutoffHighHz: Number(e.target.value) || 1400 })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px] disabled:opacity-45"
+                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px] disabled:opacity-45"
               />
             </div>
           </div>
@@ -813,7 +833,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         {activeMethod === 'spectral' && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+              <label className="mb-1 flex items-center justify-between text-[12px] font-semibold text-[var(--text-secondary)]">
                 <span>Ukuran Frame STFT</span>
                 <ProvNumber id="audio.spectral.frame_size" kind="Parameter" compact>
                   {spectralConfig.frameSize}
@@ -827,7 +847,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                     frameSize: Number(e.target.value) as SpectralSubtractionConfig['frameSize'],
                   })
                 }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 font-mono text-[13px]"
               >
                 <option value={256}>256 sampel</option>
                 <option value={512}>512 sampel</option>
@@ -836,7 +856,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+              <label className="mb-1 flex items-center justify-between text-[12px] font-semibold text-[var(--text-secondary)]">
                 <span>Overlap</span>
                 <ProvNumber id="audio.spectral.overlap_ratio" kind="Parameter" compact>
                   {Math.round(spectralConfig.overlapRatio * 100)}%
@@ -848,7 +868,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 onChange={(e) =>
                   onUpdateSpectral({ overlapRatio: Number(e.target.value) as 0.5 | 0.75 })
                 }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 font-mono text-[13px]"
               >
                 <option value={0.5}>50%</option>
                 <option value={0.75}>75%</option>
@@ -877,7 +897,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+              <label className="mb-1 flex items-center justify-between text-[12px] font-semibold text-[var(--text-secondary)]">
                 <span>Sumber Estimasi Noise</span>
                 <ProvNumber id="param.spectral.percentile_min" kind="Parameter" compact>
                   15%
@@ -891,7 +911,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                     noiseSource: e.target.value as SpectralSubtractionConfig['noiseSource'],
                   })
                 }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 text-[13px]"
               >
                 <option value="initial-segment">Segmen Noise Awal</option>
                 <option value="minimum-percentile">Persentil Minimum (15%)</option>
@@ -901,274 +921,302 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         )}
       </section>
 
-      {/* C. SYNCHRONIZED VISUALIZATIONS */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {/* Waveform Comparison */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-            Gelombang Asli vs. Hasil Pemrosesan
-          </h3>
-          <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-            Sumbu waktu tersinkronisasi untuk sinyal masukan bising, hasil filter aktif, dan referensi bersih bila tersedia.
-          </p>
-          <PlotlyChart
-            isDark={isDark}
-            height={250}
-            data={[
-              {
-                x: origWave.times,
-                y: origWave.amplitudes,
-                type: 'scatter',
-                mode: 'lines',
-                name: 'Audio Asli (Bising)',
-                line: { color: lineOrigColor, width: 1.1 },
-              },
-              ...(activeResult
-                ? [
-                    {
-                      x: procWave.times,
-                      y: procWave.amplitudes,
-                      type: 'scatter' as const,
-                      mode: 'lines' as const,
-                      name: activeResult.methodLabel,
-                      line: { color: lineProcColor, width: 1.4 },
-                    },
-                  ]
-                : []),
-              ...(referenceAudio && scenario !== 'B'
-                ? [
-                    {
-                      x: downsampleWaveform(referenceAudio.samples, referenceAudio.sampleRate, 1600)
-                        .times,
-                      y: downsampleWaveform(referenceAudio.samples, referenceAudio.sampleRate, 1600)
-                        .amplitudes,
-                      type: 'scatter' as const,
-                      mode: 'lines' as const,
-                      name: 'Referensi Bersih',
-                      line: { color: lineAltColor, width: 1, dash: 'dot' as const },
-                    },
-                  ]
-                : []),
-            ]}
-            layout={{
-              xaxis: { title: { text: 'Waktu (detik)' } },
-              yaxis: { title: { text: 'Amplitudo' }, range: [-1.05, 1.05] },
-            }}
-          />
+      {/* C. SYNCHRONIZED VISUALIZATIONS + CREAM LEGEND CARD */}
+      <section className="space-y-4">
+        <div className="sonora-card-cream flex flex-wrap items-center gap-4 px-5 py-3 text-[13px]" data-prov-ignore="true">
+          <span className="font-bold text-[var(--heading)]">Legenda Sinyal:</span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: lineOrigColor }} />
+            Audio Asli (Bising)
+          </span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: lineProcColor }} />
+            Hasil Filter Aktif / FIR
+          </span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: lineAltColor }} />
+            Referensi Bersih / Pembanding IIR
+          </span>
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+            <span className="sonora-legend-swatch" style={{ backgroundColor: lineCoralColor }} />
+            Pole IIR (×)
+          </span>
         </div>
 
-        {/* Method Diagnostic Plot: Impulse / Pole-Zero / Frequency Response */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          {activeMethod === 'fir' && (
-            <>
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Respons Impuls h[n] &amp; Respons Frekuensi FIR
-              </h3>
-              <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-                Magnitudo |H(f)| dalam dB dan koefisien impuls simetris window {firConfig.windowType}.
-              </p>
-              <PlotlyChart
-                isDark={isDark}
-                height={250}
-                data={[
-                  {
-                    x: firDesign.frequencies,
-                    y: firDesign.magnitudeDb,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'FIR |H(f)| (dB)',
-                    line: { color: lineProcColor, width: 1.8 },
-                  },
-                  {
-                    x: iirDesign.frequencies,
-                    y: iirDesign.magnitudeDb,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'Pembanding IIR (dB)',
-                    line: { color: lineAltColor, width: 1.2, dash: 'dash' },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Frekuensi (Hz)' } },
-                  yaxis: { title: { text: 'Magnitudo (dB)' }, range: [-85, 5] },
-                }}
-              />
-            </>
-          )}
-
-          {activeMethod === 'iir' && (
-            <>
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Diagram Pole–Zero Bidang-Z (IIR Butterworth)
-              </h3>
-              <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-                Stabilitas sistem terpenuhi bila seluruh pole (×) berada di dalam lingkaran satuan{' '}
-                <ProvNumber id="audio.iir.max_pole_mag" kind="Rujukan" compact>
-                  |z| &lt; 1
-                </ProvNumber>{' '}
-                (maks |p| ={' '}
-                <ProvNumber id="audio.iir.max_pole_mag" kind="Dihitung" compact>
-                  {iirDesign.maxPoleMagnitude.toFixed(4)}
-                </ProvNumber>
-                ).
-              </p>
-              <PlotlyChart
-                isDark={isDark}
-                height={250}
-                data={[
-                  {
-                    x: unitTheta.x,
-                    y: unitTheta.y,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: '|z| = 1',
-                    line: { color: lineOrigColor, width: 1, dash: 'dot' },
-                  },
-                  {
-                    x: iirDesign.zeros.map((z) => z.re),
-                    y: iirDesign.zeros.map((z) => z.im),
-                    type: 'scatter',
-                    mode: 'markers',
-                    name: 'Zeros (○)',
-                    marker: { size: 8, color: lineProcColor, symbol: 'circle-open' },
-                  },
-                  {
-                    x: iirDesign.poles.map((p) => p.re),
-                    y: iirDesign.poles.map((p) => p.im),
-                    type: 'scatter',
-                    mode: 'markers',
-                    name: 'Poles (×)',
-                    marker: { size: 9, color: '#D94F4F', symbol: 'x' },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Real(z)' }, range: [-1.3, 1.3] },
-                  yaxis: { title: { text: 'Imag(z)' }, range: [-1.3, 1.3], scaleanchor: 'x' },
-                }}
-              />
-            </>
-          )}
-
-          {activeMethod === 'spectral' && (
-            <>
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Perbandingan Filter FIR vs. IIR (Respons Frekuensi)
-              </h3>
-              <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-                Overlay respons magnitudo filter digital sebagai acuan karakteristik pita spektral.
-              </p>
-              <PlotlyChart
-                isDark={isDark}
-                height={250}
-                data={[
-                  {
-                    x: firDesign.frequencies,
-                    y: firDesign.magnitudeDb,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'FIR Windowed-Sinc',
-                    line: { color: lineProcColor, width: 1.6 },
-                  },
-                  {
-                    x: iirDesign.frequencies,
-                    y: iirDesign.magnitudeDb,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'IIR Butterworth',
-                    line: { color: lineAltColor, width: 1.6 },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Frekuensi (Hz)' } },
-                  yaxis: { title: { text: 'Magnitudo (dB)' }, range: [-85, 5] },
-                }}
-              />
-            </>
-          )}
-        </div>
-
-        {/* Original Spectrogram */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Spektrogram STFT Sebelum Pemrosesan
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {/* Waveform Comparison */}
+          <div className="sonora-card sonora-accent-warm p-5">
+            <h3 className="text-[16.5px] text-[var(--heading)]">
+              <span data-prov-ignore="true">Gambar 1. </span>
+              Gelombang Asli vs. Hasil Pemrosesan
             </h3>
-            <ProvNumber id="param.audio.stft_fft_size" kind="Parameter" compact>
-              N={1024}
-            </ProvNumber>
-          </div>
-          <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-            Distribusi energi waktu-frekuensi sinyal masukan asli (dB).
-          </p>
-          {origSpec && (
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+              Sumbu waktu tersinkronisasi untuk sinyal masukan bising, hasil filter aktif, dan referensi bersih bila tersedia.
+            </p>
             <PlotlyChart
               isDark={isDark}
-              height={240}
+              height={250}
               data={[
                 {
-                  x: origSpec.times,
-                  y: origSpec.frequencies,
-                  z: origSpec.zDb,
-                  type: 'heatmap',
-                  colorscale: 'Viridis',
-                  zmin: -95,
-                  zmax: -10,
-                  colorbar: { thickness: 10, title: { text: 'dB' } },
+                  x: origWave.times,
+                  y: origWave.amplitudes,
+                  type: 'scatter',
+                  mode: 'lines',
+                  name: 'Audio Asli (Bising)',
+                  line: { color: lineOrigColor, width: 1.2 },
                 },
+                ...(activeResult
+                  ? [
+                      {
+                        x: procWave.times,
+                        y: procWave.amplitudes,
+                        type: 'scatter' as const,
+                        mode: 'lines' as const,
+                        name: activeResult.methodLabel,
+                        line: { color: lineProcColor, width: 1.5 },
+                      },
+                    ]
+                  : []),
+                ...(referenceAudio && scenario !== 'B'
+                  ? [
+                      {
+                        x: downsampleWaveform(referenceAudio.samples, referenceAudio.sampleRate, 1600)
+                          .times,
+                        y: downsampleWaveform(referenceAudio.samples, referenceAudio.sampleRate, 1600)
+                          .amplitudes,
+                        type: 'scatter' as const,
+                        mode: 'lines' as const,
+                        name: 'Referensi Bersih',
+                        line: { color: lineAltColor, width: 1.1, dash: 'dot' as const },
+                      },
+                    ]
+                  : []),
               ]}
               layout={{
                 xaxis: { title: { text: 'Waktu (detik)' } },
-                yaxis: { title: { text: 'Frekuensi (Hz)' } },
+                yaxis: { title: { text: 'Amplitudo' }, range: [-1.05, 1.05] },
               }}
             />
-          )}
-        </div>
-
-        {/* Processed Spectrogram */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Spektrogram STFT Sesudah Pemrosesan
-            </h3>
-            <ProvNumber id="param.audio.stft_window" kind="Parameter" compact>
-              Hann
-            </ProvNumber>
           </div>
-          <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-            {activeResult ? (
-              <span data-prov-ignore="true">Output metode: {activeResult.methodLabel}</span>
-            ) : (
-              <span data-prov-ignore="true">
-                Klik &ldquo;Proses &amp; Bandingkan 3 Metode&rdquo; untuk melihat spektrogram hasil reduksi noise.
-              </span>
+
+          {/* Method Diagnostic Plot: Impulse / Pole-Zero / Frequency Response */}
+          <div className="sonora-card sonora-accent-ocean p-5">
+            {activeMethod === 'fir' && (
+              <>
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 2. </span>
+                  Respons Impuls h[n] &amp; Respons Frekuensi FIR
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Magnitudo |H(f)| dalam dB dan koefisien impuls simetris window {firConfig.windowType}.
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={250}
+                  data={[
+                    {
+                      x: firDesign.frequencies,
+                      y: firDesign.magnitudeDb,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'FIR |H(f)| (dB)',
+                      line: { color: lineProcColor, width: 2 },
+                    },
+                    {
+                      x: iirDesign.frequencies,
+                      y: iirDesign.magnitudeDb,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'Pembanding IIR (dB)',
+                      line: { color: lineAltColor, width: 1.4, dash: 'dash' },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Frekuensi (Hz)' } },
+                    yaxis: { title: { text: 'Magnitudo (dB)' }, range: [-85, 5] },
+                  }}
+                />
+              </>
             )}
-          </p>
-          {procSpec ? (
-            <PlotlyChart
-              isDark={isDark}
-              height={240}
-              data={[
-                {
-                  x: procSpec.times,
-                  y: procSpec.frequencies,
-                  z: procSpec.zDb,
-                  type: 'heatmap',
-                  colorscale: 'Viridis',
-                  zmin: -95,
-                  zmax: -10,
-                  colorbar: { thickness: 10, title: { text: 'dB' } },
-                },
-              ]}
-              layout={{
-                xaxis: { title: { text: 'Waktu (detik)' } },
-                yaxis: { title: { text: 'Frekuensi (Hz)' } },
-              }}
-            />
-          ) : (
-            <div className="flex h-[240px] items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] text-[13px] text-[var(--text-secondary)]">
-              Belum ada output terfilter untuk ditampilkan.
+
+            {activeMethod === 'iir' && (
+              <>
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 2. </span>
+                  Diagram Pole–Zero Bidang-Z (IIR Butterworth)
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Stabilitas sistem terpenuhi bila seluruh pole (×) berada di dalam lingkaran satuan{' '}
+                  <ProvNumber id="audio.iir.max_pole_mag" kind="Rujukan" compact>
+                    |z| &lt; 1
+                  </ProvNumber>{' '}
+                  (maks |p| ={' '}
+                  <ProvNumber id="audio.iir.max_pole_mag" kind="Dihitung" compact>
+                    {iirDesign.maxPoleMagnitude.toFixed(4)}
+                  </ProvNumber>
+                  ).
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={250}
+                  data={[
+                    {
+                      x: unitTheta.x,
+                      y: unitTheta.y,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: '|z| = 1',
+                      line: { color: lineOrigColor, width: 1.2, dash: 'dot' },
+                    },
+                    {
+                      x: iirDesign.zeros.map((z) => z.re),
+                      y: iirDesign.zeros.map((z) => z.im),
+                      type: 'scatter',
+                      mode: 'markers',
+                      name: 'Zeros (○)',
+                      marker: { size: 8, color: lineProcColor, symbol: 'circle-open' },
+                    },
+                    {
+                      x: iirDesign.poles.map((p) => p.re),
+                      y: iirDesign.poles.map((p) => p.im),
+                      type: 'scatter',
+                      mode: 'markers',
+                      name: 'Poles (×)',
+                      marker: { size: 9, color: lineCoralColor, symbol: 'x' },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Real(z)' }, range: [-1.3, 1.3] },
+                    yaxis: { title: { text: 'Imag(z)' }, range: [-1.3, 1.3], scaleanchor: 'x' },
+                  }}
+                />
+              </>
+            )}
+
+            {activeMethod === 'spectral' && (
+              <>
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 2. </span>
+                  Perbandingan Filter FIR vs. IIR (Respons Frekuensi)
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Overlay respons magnitudo filter digital sebagai acuan karakteristik pita spektral.
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={250}
+                  data={[
+                    {
+                      x: firDesign.frequencies,
+                      y: firDesign.magnitudeDb,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'FIR Windowed-Sinc',
+                      line: { color: lineProcColor, width: 1.8 },
+                    },
+                    {
+                      x: iirDesign.frequencies,
+                      y: iirDesign.magnitudeDb,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'IIR Butterworth',
+                      line: { color: lineAltColor, width: 1.8 },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Frekuensi (Hz)' } },
+                    yaxis: { title: { text: 'Magnitudo (dB)' }, range: [-85, 5] },
+                  }}
+                />
+              </>
+            )}
+          </div>
+
+          {/* Original Spectrogram */}
+          <div className="sonora-card sonora-accent-coral p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[16.5px] text-[var(--heading)]">
+                <span data-prov-ignore="true">Gambar 3. </span>
+                Spektrogram STFT Sebelum Pemrosesan
+              </h3>
+              <ProvNumber id="param.audio.stft_fft_size" kind="Parameter" compact>
+                N={1024}
+              </ProvNumber>
             </div>
-          )}
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+              Distribusi energi waktu-frekuensi sinyal masukan asli (dB).
+            </p>
+            {origSpec && (
+              <PlotlyChart
+                isDark={isDark}
+                height={240}
+                data={[
+                  {
+                    x: origSpec.times,
+                    y: origSpec.frequencies,
+                    z: origSpec.zDb,
+                    type: 'heatmap',
+                    colorscale: 'Viridis',
+                    zmin: -95,
+                    zmax: -10,
+                    colorbar: { thickness: 10, title: { text: 'dB' } },
+                  },
+                ]}
+                layout={{
+                  xaxis: { title: { text: 'Waktu (detik)' } },
+                  yaxis: { title: { text: 'Frekuensi (Hz)' } },
+                }}
+              />
+            )}
+          </div>
+
+          {/* Processed Spectrogram */}
+          <div className="sonora-card sonora-accent-warm p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[16.5px] text-[var(--heading)]">
+                <span data-prov-ignore="true">Gambar 4. </span>
+                Spektrogram STFT Sesudah Pemrosesan
+              </h3>
+              <ProvNumber id="param.audio.stft_window" kind="Parameter" compact>
+                Hann
+              </ProvNumber>
+            </div>
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+              {activeResult ? (
+                <span data-prov-ignore="true">Output metode: {activeResult.methodLabel}</span>
+              ) : (
+                <span data-prov-ignore="true">
+                  Klik &ldquo;Proses &amp; Bandingkan 3 Metode&rdquo; untuk melihat spektrogram hasil reduksi noise.
+                </span>
+              )}
+            </p>
+            {procSpec ? (
+              <PlotlyChart
+                isDark={isDark}
+                height={240}
+                data={[
+                  {
+                    x: procSpec.times,
+                    y: procSpec.frequencies,
+                    z: procSpec.zDb,
+                    type: 'heatmap',
+                    colorscale: 'Viridis',
+                    zmin: -95,
+                    zmax: -10,
+                    colorbar: { thickness: 10, title: { text: 'dB' } },
+                  },
+                ]}
+                layout={{
+                  xaxis: { title: { text: 'Waktu (detik)' } },
+                  yaxis: { title: { text: 'Frekuensi (Hz)' } },
+                }}
+              />
+            ) : (
+              <div className="flex h-[240px] items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-alt)] text-[13.5px] text-[var(--text-secondary)]">
+                Belum ada output terfilter untuk ditampilkan.
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>

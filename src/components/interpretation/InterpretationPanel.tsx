@@ -212,17 +212,17 @@ export const InterpretationPanel: React.FC<InterpretationPanelProps> = ({ contex
   ];
 
   return (
-    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+    <section className="sonora-card sonora-accent-warm p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b sonora-divider pb-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+          <h2 className="text-[18px] font-semibold text-[var(--heading)]">
             Mode Interpretasi Ilmiah
           </h2>
-          <p className="text-[12.5px] text-[var(--text-secondary)]">
+          <p className="text-[14px] text-[var(--text-secondary)]">
             Penjelasan berbasis aturan (rule-based) yang dihitung langsung dari parameter dan metrik aktual.
           </p>
         </div>
-        <span className="text-[11.5px] font-medium text-[var(--accent)]">
+        <span className="text-[12.5px] font-bold text-[var(--accent-text)]">
           Siap integrasi LLM penjelasan opsional
         </span>
       </div>
@@ -231,10 +231,10 @@ export const InterpretationPanel: React.FC<InterpretationPanelProps> = ({ contex
         {sections.map((s) => (
           <div
             key={s.title}
-            className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
+            className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4"
           >
-            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">{s.title}</h3>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+            <h3 className="text-[14.5px] font-semibold text-[var(--heading)]">{s.title}</h3>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
               {s.body}
             </p>
           </div>

@@ -467,7 +467,7 @@ function SonoraWorkbench() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-6 p-4 sm:p-6">
+        <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-6 px-3.5 py-5 sm:p-6">
           <AuditBanner activePage={activePage} />
 
           {activePage === 'overview' && (

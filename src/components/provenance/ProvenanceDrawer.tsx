@@ -49,55 +49,55 @@ export const ProvenanceDrawer: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/35"
       onClick={closeProvenance}
     >
       <aside
-        className="flex h-full w-full max-w-[540px] flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+        className="flex h-full w-full max-w-[540px] flex-col border-l-2 border-[var(--border)] bg-[var(--surface)]"
         onClick={(e) => e.stopPropagation()}
         aria-label="Asal-usul Angka"
       >
         {/* Header */}
-        <div className="border-b border-[var(--border)] px-5 py-4">
+        <div className="border-b-2 border-[var(--border)] bg-[var(--surface-alt)] px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               {traceStack.length > 1 && (
                 <button
                   type="button"
                   onClick={popTraceProvenance}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[12px] font-bold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent)]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Kembali ({traceStack.length - 1})
                 </button>
               )}
-              <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
                 Asal-usul Angka
               </span>
             </div>
             <button
               type="button"
               onClick={closeProvenance}
-              className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg)] hover:text-[var(--text-primary)]"
+              className="rounded-full border-2 border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent-coral)] hover:text-[var(--accent-coral-text)]"
               aria-label="Tutup panel asal-usul"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <h2 className="mt-2 text-[16px] font-semibold text-[var(--text-primary)]">
+          <h2 className="mt-2 text-[17px] font-semibold text-[var(--heading)]">
             {record ? record.label : `ID Provenance: ${selectedId}`}
           </h2>
 
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
-            <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--text-primary)]">
+            <span className="sonora-big-num text-[20px] tabular-nums">
               {record && record.value !== null && record.value !== '' ? record.value : '–'}{' '}
-              <span className="text-[12.5px] font-normal text-[var(--text-secondary)]">
+              <span className="font-sans text-[13px] font-semibold text-[var(--text-secondary)]">
                 {record?.unit ?? ''}
               </span>
             </span>
             <span
-              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${kindStyle.cls}`}
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${kindStyle.cls}`}
             >
               {record?.kind ?? 'Parameter'}
             </span>
@@ -108,7 +108,7 @@ export const ProvenanceDrawer: React.FC = () => {
         </div>
 
         {/* 6 Tabs */}
-        <div className="flex flex-wrap gap-1 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2">
+        <div className="flex flex-wrap gap-1.5 border-b border-[var(--divider)] bg-[var(--bg)] px-4 py-2.5">
           {TABS.map((t) => {
             const active = activeTab === t.id;
             return (
@@ -116,10 +116,10 @@ export const ProvenanceDrawer: React.FC = () => {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 text-[12px] font-bold transition-colors duration-150 ${
                   active
-                    ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--accent-text)] text-white'
+                    : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {t.label}
@@ -129,16 +129,16 @@ export const ProvenanceDrawer: React.FC = () => {
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 overflow-y-auto p-5 text-[13px]">
+        <div className="flex-1 overflow-y-auto p-5 text-[14px]">
           {!record ? (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-[var(--text-secondary)]">
+            <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4 text-[var(--text-secondary)]">
               Data asal-usul untuk ID <code className="font-mono">{selectedId}</code> belum dihitung pada sesi ini (tampilan default: <strong>–</strong>). Jalankan analisis atau muat sinyal terlebih dahulu.
             </div>
           ) : (
             <>
               {activeTab === 'ringkas' && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+                  <div className="grid grid-cols-2 gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
                     <div>
                       <div className="text-[11px] text-[var(--text-secondary)]">Nilai</div>
                       <div className="mt-0.5 font-mono text-[14px] font-semibold">
@@ -172,7 +172,7 @@ export const ProvenanceDrawer: React.FC = () => {
                   </div>
 
                   {record.value === null && (
-                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-[12.5px]">
+                    <div className="rounded-2xl border-2 border-[var(--accent-warm)] bg-[var(--accent-warm)]/15 p-3.5 text-[13px] text-[var(--text-primary)]">
                       <strong>Nilai belum tersedia (&ldquo;–&rdquo;):</strong> {record.catatan}
                     </div>
                   )}
@@ -181,17 +181,17 @@ export const ProvenanceDrawer: React.FC = () => {
 
               {activeTab === 'rumus' && (
                 <div className="space-y-4">
-                  <div className="text-[12px] font-medium text-[var(--text-secondary)]">
+                  <div className="text-[13px] font-bold text-[var(--text-secondary)]">
                     Persamaan Matematis (dirender lokal via KaTeX)
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+                  <div className="overflow-x-auto rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
                     {katexHtml ? (
                       <div dangerouslySetInnerHTML={{ __html: katexHtml }} />
                     ) : (
-                      <code className="font-mono text-[12.5px]">{record.formula_latex}</code>
+                      <code className="font-mono text-[13px]">{record.formula_latex}</code>
                     )}
                   </div>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[11.5px] text-[var(--text-secondary)]">
+                  <div className="overflow-x-auto rounded-2xl border-2 border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[12px] text-[var(--text-secondary)]">
                     LaTeX: {record.formula_latex}
                   </div>
                 </div>
@@ -200,10 +200,10 @@ export const ProvenanceDrawer: React.FC = () => {
               {activeTab === 'perhitungan' && (
                 <div className="space-y-5">
                   <div>
-                    <h3 className="mb-2 text-[12.5px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Langkah Substitusi &amp; Evaluasi
                     </h3>
-                    <ol className="list-inside list-decimal space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-[12.5px] leading-relaxed">
+                    <ol className="list-inside list-decimal space-y-2 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4 text-[13.5px] leading-relaxed">
                       {record.steps.map((step, idx) => (
                         <li key={idx} className="text-[var(--text-primary)]">
                           {step}
@@ -213,31 +213,31 @@ export const ProvenanceDrawer: React.FC = () => {
                   </div>
 
                   <div>
-                    <h3 className="mb-2 text-[12.5px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Masukan Pembentuk (Klik untuk Telusur Balik ke Sumber Mentah)
                     </h3>
                     {record.inputs.length === 0 ? (
-                      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-[12.5px] text-[var(--text-secondary)]">
+                      <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4 text-[13.5px] text-[var(--text-secondary)]">
                         Ini adalah titik awal rantai ({record.kind}) — tidak memiliki input turunan sebelumnya.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-                        <table className="w-full border-collapse text-left text-[12px]">
-                          <thead className="bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
+                      <div className="overflow-x-auto rounded-2xl border-2 border-[var(--border)]">
+                        <table className="w-full border-collapse text-left text-[13px]">
+                          <thead className="bg-[var(--surface-alt)] text-[var(--text-secondary)]">
                             <tr>
-                              <th className="px-3 py-2 font-medium">Masukan</th>
-                              <th className="px-3 py-2 text-right font-medium">Nilai</th>
-                              <th className="px-3 py-2 font-medium">Asal</th>
-                              <th className="px-3 py-2 text-right font-medium">Telusur</th>
+                              <th className="px-3 py-2 font-bold">Masukan</th>
+                              <th className="px-3 py-2 text-right font-bold">Nilai</th>
+                              <th className="px-3 py-2 font-bold">Asal</th>
+                              <th className="px-3 py-2 text-right font-bold">Telusur</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[var(--border)]">
+                          <tbody className="divide-y divide-[var(--divider)]">
                             {record.inputs.map((inp, idx) => {
                               const st = getKindStyle(inp.kind);
                               const canTrace = Boolean(inp.id && records[inp.id]);
                               return (
                                 <tr key={idx}>
-                                  <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
+                                  <td className="px-3 py-2 font-semibold text-[var(--text-primary)]">
                                     {inp.label}
                                   </td>
                                   <td className="px-3 py-2 text-right font-mono tabular-nums">
@@ -246,7 +246,7 @@ export const ProvenanceDrawer: React.FC = () => {
                                   </td>
                                   <td className="px-3 py-2">
                                     <span
-                                      className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-semibold ${st.cls}`}
+                                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${st.cls}`}
                                     >
                                       {st.short}
                                     </span>
@@ -256,12 +256,12 @@ export const ProvenanceDrawer: React.FC = () => {
                                       <button
                                         type="button"
                                         onClick={() => pushTraceProvenance(inp.id!)}
-                                        className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                                        className="inline-flex items-center gap-1 font-bold text-[var(--accent-text)] transition-colors duration-150 hover:underline"
                                       >
                                         Telusur <ArrowRight className="h-3 w-3" />
                                       </button>
                                     ) : (
-                                      <span className="text-[11px] text-[var(--text-secondary)]">
+                                      <span className="text-[11.5px] text-[var(--text-secondary)]">
                                         {inp.source ?? 'Primer'}
                                       </span>
                                     )}
@@ -279,21 +279,21 @@ export const ProvenanceDrawer: React.FC = () => {
 
               {activeTab === 'sumber' && (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
-                    <div className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                  <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
+                    <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Perangkat / Berkas Sumber
                     </div>
-                    <div className="mt-1 font-mono text-[13px] font-medium text-[var(--text-primary)]">
+                    <div className="mt-1 font-mono text-[13.5px] font-medium text-[var(--text-primary)]">
                       {record.source || 'Belum tercatat'}
                     </div>
                   </div>
 
                   <div>
-                    <h3 className="mb-2 text-[12.5px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Daftar Pustaka IEEE Terkait
                     </h3>
                     {record.reference_ids.length === 0 ? (
-                      <p className="text-[12.5px] text-[var(--text-secondary)]">
+                      <p className="text-[13.5px] text-[var(--text-secondary)]">
                         Tidak ada rujukan literatur khusus untuk entri ini.
                       </p>
                     ) : (
@@ -303,9 +303,9 @@ export const ProvenanceDrawer: React.FC = () => {
                           return (
                             <div
                               key={rid}
-                              className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 text-[12.5px] leading-relaxed"
+                              className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5 text-[13px] leading-relaxed"
                             >
-                              <div className="font-mono text-[11px] font-semibold text-[var(--accent)]">
+                              <div className="font-mono text-[11.5px] font-semibold text-[var(--accent-text)]">
                                 {rid}
                               </div>
                               <div className="mt-1 text-[var(--text-primary)]">
@@ -322,20 +322,20 @@ export const ProvenanceDrawer: React.FC = () => {
 
               {activeTab === 'kode' && (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
-                    <div className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                  <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
+                    <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Lokasi Implementasi Kode (code_ref)
                     </div>
-                    <div className="mt-1.5 font-mono text-[13px] font-semibold text-[var(--accent)]">
+                    <div className="mt-1.5 font-mono text-[13.5px] font-semibold text-[var(--accent-text)]">
                       {record.code_ref}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
-                    <div className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                  <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
+                    <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Endpoint API Provenance
                     </div>
-                    <div className="mt-1.5 font-mono text-[12px] text-[var(--text-primary)]">
+                    <div className="mt-1.5 font-mono text-[12.5px] text-[var(--text-primary)]">
                       GET /api/provenance/{encodeURIComponent(record.id)}
                     </div>
                   </div>
@@ -344,11 +344,11 @@ export const ProvenanceDrawer: React.FC = () => {
 
               {activeTab === 'alasan' && (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
-                    <div className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                  <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
+                    <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Alasan Pemilihan Metode / Parameter &amp; Batasan
                     </div>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[var(--text-primary)]">
+                    <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-primary)]">
                       {record.catatan}
                     </p>
                   </div>

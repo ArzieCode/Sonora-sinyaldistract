@@ -14,6 +14,7 @@ import {
   RelationshipAnalysisResult,
   RelationshipConfig,
 } from '../types/sonora';
+import { getCssVar } from '../utils/themeVars';
 
 interface AudioEEGRelationshipProps {
   noisyAudio: AudioSignalData | null;
@@ -156,24 +157,34 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
     }
   };
 
-  const accentColor = isDark ? '#4E8EF7' : '#3478F6';
-  const mutedColor = isDark ? '#98989F' : '#86868B';
-  const successColor = isDark ? '#38B87A' : '#30A46C';
+  const plotColors = useMemo(() => {
+    void isDark;
+    return {
+      accent: getCssVar('--signal-denoised', '#1B9AAA'),
+      muted: getCssVar('--signal-noisy', '#5E6E7B'),
+      success: getCssVar('--signal-reference', '#4C8F47'),
+      coral: getCssVar('--signal-coral', '#E0506A'),
+    };
+  }, [isDark]);
+
+  const accentColor = plotColors.accent;
+  const mutedColor = plotColors.muted;
+  const successColor = plotColors.success;
 
   return (
     <div className="space-y-6">
       {/* Scientific Guardrail Banner */}
-      <section className="rounded-2xl border border-[var(--warning)]/45 bg-[var(--warning)]/10 p-4 text-[13px] text-[var(--text-primary)]">
+      <section className="sonora-card-cream sonora-accent-warm p-4 sm:p-5 text-[14px] text-[var(--text-primary)]">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warning)]" />
           <div className="space-y-1">
-            <div className="font-semibold">
+            <div className="font-bold text-[var(--heading)]">
               Batasan Ilmiah &amp; Status Sinkronisasi Trigger:{' '}
               {hasTriggerAlignment
                 ? 'Trigger Eksperimental Dikonfirmasi Pengguna'
                 : 'Mode Eksploratori (Tanpa Trigger Sinkronisasi)'}
             </div>
-            <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
               Jangan memasangkan rekaman EEG dan audio yang tidak direkam dalam sesi eksperimen yang sama seolah-olah keduanya memiliki hubungan stimulus–respons tervalidasi. Korelasi silang, koherensi, dan skor TRF tidak membuktikan kausalitas—dan versi audio terfilter tidak boleh diklaim mengubah respons otak apabila EEG tidak direkam saat subjek mendengarkan versi audio tersebut.
             </p>
           </div>
@@ -183,20 +194,20 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       {/* Two Separate Input Panels: A. Audio Stimulus & B. EEG Recording */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* A. AUDIO STIMULUS */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div className="sonora-card sonora-accent-ocean p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b sonora-divider pb-3">
             <div>
-              <h2 className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[18px] text-[var(--heading)]">
                 A. Stimulus Audio
               </h2>
-              <p className="text-[12px] text-[var(--text-secondary)]">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 Ekstraksi envelope amplitudo dan konfigurasi sampling rate audio.
               </p>
             </div>
             <button
               type="button"
               onClick={() => customAudioRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-1.5 text-[12.5px] font-bold text-[var(--text-primary)] transition-colors duration-150 hover:border-[var(--accent)]"
             >
               <Upload className="h-3.5 w-3.5" />
               Unggah Stimulus
@@ -216,14 +227,14 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+              <label className="mb-1 block text-[12.5px] font-semibold text-[var(--text-secondary)]">
                 Versi Stimulus Audio
               </label>
               <select
                 data-prov-ignore="true"
                 value={audioVersion}
                 onChange={(e) => setAudioVersion(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px]"
+                className="sonora-select w-full px-3.5 py-2 text-[13px]"
               >
                 <option value="original">Audio Masukan Asli</option>
                 {audioResults.map((r) => (
@@ -255,7 +266,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
             <span className="text-[var(--text-secondary)]">
               Audio aktif:{' '}
               <strong data-prov-ignore="true" className="font-mono text-[var(--text-primary)]">
@@ -291,20 +302,20 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
         </div>
 
         {/* B. EEG RECORDING */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div className="sonora-card-alt sonora-accent-coral p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b sonora-divider pb-3">
             <div>
-              <h2 className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[18px] text-[var(--heading)]">
                 B. Rekaman EEG
               </h2>
-              <p className="text-[12px] text-[var(--text-secondary)]">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 Pilih kanal EEG, trial eksperimen, dan penyelarasan trigger bila tersedia.
               </p>
             </div>
             <button
               type="button"
               onClick={handleRunRelationship}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
+              className="sonora-pill-coral inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
             >
               <Play className="h-3.5 w-3.5" />
               Analisis Relasi
@@ -313,7 +324,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+              <label className="mb-1 block text-[12.5px] font-semibold text-[var(--text-secondary)]">
                 Kanal EEG
               </label>
               <select
@@ -321,7 +332,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 disabled={!eegDataset}
                 value={activeEegCh}
                 onChange={(e) => setSelectedEegChannel(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px] disabled:opacity-45"
+                className="sonora-select w-full px-3.5 py-2 font-mono text-[13px] disabled:opacity-45"
               >
                 {eegDataset ? (
                   eegDataset.channelNames.map((ch) => (
@@ -345,7 +356,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 max={99}
                 value={trialIndex}
                 onChange={(e) => setTrialIndex(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
               />
             </div>
 
@@ -359,12 +370,12 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 step={0.1}
                 value={triggerOffsetSec}
                 onChange={(e) => setTriggerOffsetSec(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px]"
+                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
               />
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[12px]">
             <label className="inline-flex items-center gap-2 text-[var(--text-primary)]">
               <input
                 type="checkbox"
@@ -410,18 +421,19 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       </section>
 
       {errorMsg && (
-        <div className="rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-3 text-[13px] text-[var(--error)]">
+        <div className="rounded-2xl border-2 border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-3 text-[13px] text-[var(--error)]">
           {errorMsg}
         </div>
       )}
 
       {/* Preview Envelope if relationship not yet run */}
       {!relationshipResult && previewEnvelope && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-          <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+        <section className="sonora-card sonora-accent-warm p-5">
+          <h3 className="text-[16.5px] text-[var(--heading)]">
+            <span data-prov-ignore="true">Gambar 1. </span>
             Pratinjau Envelope Amplitudo Audio (Z-Score)
           </h3>
-          <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
+          <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
             Muat dataset EEG di halaman EEG Analysis lalu klik &ldquo;Analisis Relasi&rdquo; untuk menghitung korelasi silang, koherensi, dan TRF.
           </p>
           <PlotlyChart
@@ -434,7 +446,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 type: 'scatter',
                 mode: 'lines',
                 name: 'Envelope Audio (Z)',
-                line: { color: accentColor, width: 1.5 },
+                line: { color: accentColor, width: 1.7 },
               },
             ]}
             layout={{
@@ -450,16 +462,18 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
         const relKind = selectedAudio?.isDemoData || eegDataset?.isSyntheticCalibration ? 'DEMO' : 'Dihitung';
         return (
         <>
-          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="text-[11.5px] text-[var(--text-secondary)]">Korelasi Silang Puncak</div>
-              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
-                r ={' '}
-                <ProvNumber id="rel.metric.peak_corr" kind={relKind}>
-                  {relationshipResult.peakCorrelation.toFixed(3)}
-                </ProvNumber>
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sonora-card p-4">
+              <div className="text-[12px] font-bold text-[var(--text-secondary)]">Korelasi Silang Puncak</div>
+              <div className="mt-1.5">
+                <span className="sonora-big-num sonora-num-underline-ocean text-[24px]">
+                  r ={' '}
+                  <ProvNumber id="rel.metric.peak_corr" kind={relKind}>
+                    {relationshipResult.peakCorrelation.toFixed(3)}
+                  </ProvNumber>
+                </span>
               </div>
-              <div className="mt-0.5 font-mono text-[11.5px] text-[var(--text-secondary)]">
+              <div className="mt-2 font-mono text-[12px] text-[var(--text-secondary)]">
                 Lag{' '}
                 <ProvNumber id="rel.metric.peak_lag_ms" kind={relKind} compact>
                   {relationshipResult.peakLagMs.toFixed(1)} ms
@@ -467,33 +481,37 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="text-[11.5px] text-[var(--text-secondary)]">
+            <div className="sonora-card-alt p-4">
+              <div className="text-[12px] font-bold text-[var(--text-secondary)]">
                 Koherensi Rata-rata (
                 <ProvNumber id="param.relationship.coherence_band_hz" kind="Rujukan" compact>
                   1–12 Hz
                 </ProvNumber>
                 )
               </div>
-              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
-                <ProvNumber id="rel.metric.coherence" kind={relKind}>
-                  {relationshipResult.meanCoherenceLowBand.toFixed(3)}
-                </ProvNumber>
+              <div className="mt-1.5">
+                <span className="sonora-big-num sonora-num-underline-coral text-[24px]">
+                  <ProvNumber id="rel.metric.coherence" kind={relKind}>
+                    {relationshipResult.meanCoherenceLowBand.toFixed(3)}
+                  </ProvNumber>
+                </span>
               </div>
-              <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+              <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
                 Magnitude-squared coherence
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="text-[11.5px] text-[var(--text-secondary)]">Skor Prediksi TRF</div>
-              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--accent)]">
-                r ={' '}
-                <ProvNumber id="rel.metric.trf_r" kind={relKind}>
-                  {relationshipResult.predictionScoreR.toFixed(3)}
-                </ProvNumber>
+            <div className="sonora-card p-4">
+              <div className="text-[12px] font-bold text-[var(--text-secondary)]">Skor Prediksi TRF</div>
+              <div className="mt-1.5">
+                <span className="sonora-big-num sonora-num-underline-warm text-[24px]">
+                  r ={' '}
+                  <ProvNumber id="rel.metric.trf_r" kind={relKind}>
+                    {relationshipResult.predictionScoreR.toFixed(3)}
+                  </ProvNumber>
+                </span>
               </div>
-              <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+              <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
                 Model maju Ridge (
                 <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
                   0–350 ms
@@ -502,136 +520,172 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="text-[11.5px] text-[var(--text-secondary)]">Uji Permutasi Sirkular</div>
-              <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
-                p ={' '}
-                <ProvNumber id="rel.metric.perm_p" kind={relKind}>
-                  {relationshipResult.permutationPValue.toFixed(3)}
-                </ProvNumber>
+            <div className="sonora-card-alt p-4">
+              <div className="text-[12px] font-bold text-[var(--text-secondary)]">Uji Permutasi Sirkular</div>
+              <div className="mt-1.5">
+                <span className="sonora-big-num sonora-num-underline-ocean text-[24px]">
+                  p ={' '}
+                  <ProvNumber id="rel.metric.perm_p" kind={relKind}>
+                    {relationshipResult.permutationPValue.toFixed(3)}
+                  </ProvNumber>
+                </span>
               </div>
-              <div className="mt-0.5 text-[11.5px] text-[var(--text-secondary)]">
+              <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
                 {relationshipResult.hasTriggerAlignment ? 'Tersinkronisasi' : 'Eksploratori non-trigger'}
               </div>
             </div>
           </section>
 
-          <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {/* Envelope vs EEG */}
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Envelope Audio vs. Gelombang EEG (<span data-prov-ignore="true">{activeEegCh}</span>)
-              </h3>
-              <PlotlyChart
-                isDark={isDark}
-                height={230}
-                data={[
-                  {
-                    x: relationshipResult.timeSec,
-                    y: relationshipResult.audioEnvelope,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'Envelope Audio (Z)',
-                    line: { color: accentColor, width: 1.5 },
-                  },
-                  {
-                    x: relationshipResult.timeSec,
-                    y: relationshipResult.eegSignal,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: `EEG ${activeEegCh} (Z)`,
-                    line: { color: mutedColor, width: 1.1 },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Waktu Terselaraskan (detik)' } },
-                  yaxis: { title: { text: 'Amplitudo Z-Score' } },
-                }}
-              />
+          <section className="space-y-4">
+            <div className="sonora-card-cream flex flex-wrap items-center gap-4 px-5 py-3 text-[13px]" data-prov-ignore="true">
+              <span className="font-bold text-[var(--heading)]">Legenda Kurva Relasi:</span>
+              <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                <span className="sonora-legend-swatch" style={{ backgroundColor: accentColor }} />
+                Envelope / Korelasi / TRF
+              </span>
+              <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                <span className="sonora-legend-swatch" style={{ backgroundColor: mutedColor }} />
+                EEG {activeEegCh}
+              </span>
+              <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                <span className="sonora-legend-swatch" style={{ backgroundColor: successColor }} />
+                Koherensi Spektral
+              </span>
             </div>
 
-            {/* Cross-Correlation */}
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Fungsi Korelasi Silang (Cross-Correlation)
-              </h3>
-              <PlotlyChart
-                isDark={isDark}
-                height={230}
-                data={[
-                  {
-                    x: relationshipResult.lagsMs,
-                    y: relationshipResult.crossCorrelation,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'Korelasi (r)',
-                    line: { color: accentColor, width: 1.6 },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Lag Waktu (ms)' } },
-                  yaxis: { title: { text: 'Korelasi r' }, range: [-1, 1] },
-                }}
-              />
-            </div>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {/* Envelope vs EEG */}
+              <div className="sonora-card sonora-accent-ocean p-5">
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 1. </span>
+                  Envelope Audio vs. Gelombang EEG (<span data-prov-ignore="true">{activeEegCh}</span>)
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Perbandingan Z-score envelope stimulus audio terhadap fluktuasi EEG kanal terpilih pada domain waktu terselaraskan.
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={230}
+                  data={[
+                    {
+                      x: relationshipResult.timeSec,
+                      y: relationshipResult.audioEnvelope,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'Envelope Audio (Z)',
+                      line: { color: accentColor, width: 1.6 },
+                    },
+                    {
+                      x: relationshipResult.timeSec,
+                      y: relationshipResult.eegSignal,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: `EEG ${activeEegCh} (Z)`,
+                      line: { color: mutedColor, width: 1.2 },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Waktu Terselaraskan (detik)' } },
+                    yaxis: { title: { text: 'Amplitudo Z-Score' } },
+                  }}
+                />
+              </div>
 
-            {/* Coherence */}
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Koherensi Spektral Welch (
-                <ProvNumber id="rel.metric.coherence" kind={relKind} compact>
-                  0–30 Hz
-                </ProvNumber>
-                )
-              </h3>
-              <PlotlyChart
-                isDark={isDark}
-                height={230}
-                data={[
-                  {
-                    x: relationshipResult.coherenceFreqsHz,
-                    y: relationshipResult.coherenceValues,
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'Koherensi Cxy(f)',
-                    line: { color: successColor, width: 1.7 },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Frekuensi (Hz)' } },
-                  yaxis: { title: { text: 'Koherensi' }, range: [0, 1.05] },
-                }}
-              />
-            </div>
+              {/* Cross-Correlation */}
+              <div className="sonora-card sonora-accent-coral p-5">
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 2. </span>
+                  Fungsi Korelasi Silang (Cross-Correlation)
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Kurva korelasi ternormalisasi antara envelope audio dan EEG terhadap pergeseran lag waktu.
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={230}
+                  data={[
+                    {
+                      x: relationshipResult.lagsMs,
+                      y: relationshipResult.crossCorrelation,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'Korelasi (r)',
+                      line: { color: plotColors.coral, width: 1.8 },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Lag Waktu (ms)' } },
+                    yaxis: { title: { text: 'Korelasi r' }, range: [-1, 1] },
+                  }}
+                />
+              </div>
 
-            {/* TRF Response */}
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                Temporal Response Function (TRF ·{' '}
-                <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
-                  0–350 ms
-                </ProvNumber>
-                )
-              </h3>
-              <PlotlyChart
-                isDark={isDark}
-                height={230}
-                data={[
-                  {
-                    x: relationshipResult.trfLagsMs,
-                    y: relationshipResult.trfWeights,
-                    type: 'scatter',
-                    mode: 'lines+markers',
-                    name: 'Bobot TRF w(τ)',
-                    line: { color: accentColor, width: 1.8 },
-                    marker: { size: 5 },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Lag Respons τ (ms)' } },
-                  yaxis: { title: { text: 'Bobot TRF' } },
-                }}
-              />
+              {/* Coherence */}
+              <div className="sonora-card sonora-accent-warm p-5">
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 3. </span>
+                  Koherensi Spektral Welch (
+                  <ProvNumber id="rel.metric.coherence" kind={relKind} compact>
+                    0–30 Hz
+                  </ProvNumber>
+                  )
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Konsistensi fase-amplitudo berbasis magnitude-squared coherence pada pita frekuensi rendah.
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={230}
+                  data={[
+                    {
+                      x: relationshipResult.coherenceFreqsHz,
+                      y: relationshipResult.coherenceValues,
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'Koherensi Cxy(f)',
+                      line: { color: successColor, width: 1.8 },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Frekuensi (Hz)' } },
+                    yaxis: { title: { text: 'Koherensi' }, range: [0, 1.05] },
+                  }}
+                />
+              </div>
+
+              {/* TRF Response */}
+              <div className="sonora-card sonora-accent-ocean p-5">
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 4. </span>
+                  Temporal Response Function (TRF ·{' '}
+                  <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
+                    0–350 ms
+                  </ProvNumber>
+                  )
+                </h3>
+                <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                  Estimasi bobot impuls respons sistem linear terhadap modulasi envelope audio menggunakan regularisasi Ridge.
+                </p>
+                <PlotlyChart
+                  isDark={isDark}
+                  height={230}
+                  data={[
+                    {
+                      x: relationshipResult.trfLagsMs,
+                      y: relationshipResult.trfWeights,
+                      type: 'scatter',
+                      mode: 'lines+markers',
+                      name: 'Bobot TRF w(τ)',
+                      line: { color: accentColor, width: 1.9 },
+                      marker: { size: 6 },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Lag Respons τ (ms)' } },
+                    yaxis: { title: { text: 'Bobot TRF' } },
+                  }}
+                />
+              </div>
             </div>
           </section>
         </>

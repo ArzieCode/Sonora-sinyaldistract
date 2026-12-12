@@ -16,6 +16,7 @@ import {
   uploadEegFile,
 } from '../services/eegService';
 import { CsvParsePreview, FilterConfig } from '../types/sonora';
+import { getCssVar } from '../utils/themeVars';
 
 interface EEGAnalysisProps {
   dataset: EegDataset | null;
@@ -216,21 +217,45 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
     if (recs.length > 0) registerRecords(recs);
   }, [dataset, eegOutput, activeFocus, filterConfig, startSec, endSec, registerRecords]);
 
-  const lineRaw = isDark ? '#98989F' : '#86868B';
-  const lineFilt = isDark ? '#4E8EF7' : '#3478F6';
+  const plotColors = useMemo(() => {
+    void isDark;
+    return {
+      raw: getCssVar('--signal-noisy', '#5E6E7B'),
+      filt: getCssVar('--signal-denoised', '#1B9AAA'),
+      delta: getCssVar('--label-intro', '#4A9BAE'),
+      theta: getCssVar('--label-verse', '#4C8F47'),
+      alpha: getCssVar('--label-chorus', '#DD5470'),
+      beta: getCssVar('--label-bridge', '#E8A66B'),
+      gamma: getCssVar('--label-instrumental', '#41799F'),
+    };
+  }, [isDark]);
+
+  const lineRaw = plotColors.raw;
+  const lineFilt = plotColors.filt;
   const eegDataKind = dataset?.isSyntheticCalibration ? 'DEMO' : 'Terukur';
   const eegCalcKind = dataset?.isSyntheticCalibration ? 'DEMO' : 'Dihitung';
 
   return (
     <div className="space-y-6">
+      {/* Permanent DEMO DATA Banner */}
+      {dataset?.isSyntheticCalibration && (
+        <div
+          role="status"
+          className="sonora-demo-banner flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[13.5px] font-bold"
+        >
+          <span>DATA DEMO AKTIF · Dataset kalibrasi EEG sintetis non-fisiologis sedang digunakan</span>
+          <span className="font-mono text-[12px] uppercase tracking-wider opacity-95">DEMO DATA</span>
+        </div>
+      )}
+
       {/* 1. UPLOAD & FORMAT PANEL */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
+      <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+            <h2 className="text-[20px] text-[var(--heading)]">
               Unggah &amp; Konfigurasi Dataset EEG (Offline)
             </h2>
-            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
               Mendukung unggahan langsung CSV (.csv) dan EDF (.edf) di browser, serta kesiapan antarmuka backend Python (MNE-Python) untuk BDF (.bdf) dan FIF (.fif).
             </p>
           </div>
@@ -239,7 +264,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-medium text-white hover:opacity-90"
+              className="sonora-pill-ocean inline-flex items-center gap-2 px-4 py-2 text-[13px]"
             >
               <Upload className="h-3.5 w-3.5" />
               Pilih Berkas EEG
@@ -247,7 +272,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             <button
               type="button"
               onClick={handleLoadDemoCalibration}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+              className="sonora-pill-coral px-4 py-2 text-[13px]"
             >
               Muat DEMO DATA (Kalibrasi)
             </button>
@@ -278,7 +303,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             const file = e.dataTransfer.files?.[0];
             if (file) handleFileSelected(file);
           }}
-          className={`mt-4 rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+          className={`mt-4 rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
             isDragging
               ? 'border-[var(--accent)] bg-[var(--accent)]/5'
               : 'border-[var(--border)] bg-[var(--surface-subtle)]'
@@ -293,13 +318,13 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mt-3 rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-2.5 text-[12.5px] text-[var(--error)]">
+          <div className="mt-3 rounded-2xl border-2 border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-2.5 text-[12.5px] text-[var(--error)]">
             {errorMsg}
           </div>
         )}
 
         {backendNotice && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-[12.5px] text-[var(--text-primary)]">
+          <div className="mt-3 flex items-start gap-2.5 rounded-2xl border-2 border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-[12.5px] text-[var(--text-primary)]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
             <div>
               <div className="font-semibold">Menunggu Backend Python (MNE-Python)</div>
@@ -310,7 +335,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
 
         {/* CSV Column & Fs Mapper */}
         {csvPreview && (
-          <div className="mt-4 space-y-4 rounded-xl border border-[var(--accent)]/40 bg-[var(--surface-subtle)] p-4">
+          <div className="mt-4 space-y-4 rounded-2xl border-2 border-[var(--accent)]/40 bg-[var(--surface-subtle)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
@@ -327,7 +352,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmCsvMapping}
-                className="rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-semibold text-white"
+                className="sonora-pill-ocean px-4 py-2 text-[12.5px]"
               >
                 Konfirmasi &amp; Muat Dataset
               </button>
@@ -335,14 +360,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
-                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--text-secondary)]">
                   Kolom Waktu (Opsional)
                 </label>
                 <select
                   data-prov-ignore="true"
                   value={csvTimeCol}
                   onChange={(e) => setCsvTimeCol(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[13px]"
+                  className="sonora-select w-full px-3.5 py-2 text-[13px]"
                 >
                   <option value="">Tidak ada kolom waktu</option>
                   {csvPreview.headers.map((h) => (
@@ -366,7 +391,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   max={4096}
                   value={csvManualFs}
                   onChange={(e) => setCsvManualFs(Number(e.target.value) || 256)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono text-[13px]"
+                  className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
                 />
               </div>
 
@@ -377,7 +402,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     {csvSelectedCols.length} dipilih
                   </ProvNumber>
                 </label>
-                <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
+                <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-2">
                   {csvPreview.headers
                     .filter((h) => h !== csvTimeCol)
                     .map((h) => {
@@ -391,9 +416,9 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                               prev.includes(h) ? prev.filter((x) => x !== h) : [...prev, h]
                             )
                           }
-                          className={`rounded-lg px-2 py-0.5 font-mono text-[11.5px] ${
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[11.5px] font-semibold transition-colors ${
                             active
-                              ? 'bg-[var(--accent)] text-white'
+                              ? 'bg-[var(--accent-text)] text-white'
                               : 'bg-[var(--bg)] text-[var(--text-secondary)]'
                           }`}
                         >
@@ -411,7 +436,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
         {dataset && (
           <div className="mt-4 space-y-3">
             {dataset.isSyntheticCalibration && (
-              <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-2.5 text-[12.5px] text-[var(--text-primary)]">
+              <div className="rounded-2xl border-2 border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-2.5 text-[12.5px] text-[var(--text-primary)]">
                 <strong>DEMO DATA (Sinyal Kalibrasi Non-Fisiologis):</strong> Sinyal ini adalah gelombang uji sintetis (
                 <ProvNumber id="eeg.dataset.fs" kind="DEMO" compact>
                   0,25 Hz + 10,5 Hz + 50 Hz
@@ -420,7 +445,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-5">
               <div>
                 <div className="text-[11px] text-[var(--text-secondary)]">Nama Dataset</div>
                 <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium" data-prov-ignore="true">
@@ -464,20 +489,20 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
 
       {/* 2. FILTER CONTROLS & CHANNEL SELECTION */}
       {dataset && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <section className="sonora-card-alt sonora-accent-coral p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b sonora-divider pb-3">
             <div>
-              <h2 className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+              <h2 className="text-[19px] text-[var(--heading)]">
                 Pemilihan Kanal &amp; Filtering Band-Pass EEG
               </h2>
-              <p className="text-[12.5px] text-[var(--text-secondary)]">
+              <p className="text-[13.5px] text-[var(--text-secondary)]">
                 Pilih kanal untuk tampilan multi-kanal serta satu kanal fokus untuk analisis PSD dan pita frekuensi.
               </p>
             </div>
             <button
               type="button"
               onClick={handleRunAnalysis}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
+              className="sonora-pill-ocean inline-flex items-center gap-2 px-4 py-2 text-[13px]"
             >
               <Play className="h-3.5 w-3.5" />
               Jalankan Analisis EEG
@@ -494,7 +519,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     data-prov-ignore="true"
                     value={activeFocus}
                     onChange={(e) => onSelectFocusChannel(e.target.value)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[12px]"
+                    className="sonora-select px-3 py-0.5 font-mono text-[12px]"
                   >
                     {activeChannels.map((c) => (
                       <option key={c} value={c}>
@@ -521,10 +546,10 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                             : [...prev, ch]
                         )
                       }
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[12px] ${
+                      className={`rounded-full border-2 px-3 py-1 font-mono text-[12px] font-semibold transition-colors ${
                         selected
-                          ? 'border-[var(--accent)] bg-[var(--accent)]/10 font-semibold text-[var(--accent)]'
-                          : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
+                          ? 'border-[var(--accent-text)] bg-[var(--accent-text)] text-white'
+                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {ch}
@@ -536,7 +561,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7">
               <div>
-                <label className="mb-1 block text-[11.5px] text-[var(--text-secondary)]">
+                <label className="mb-1 block text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Arsitektur
                 </label>
                 <select
@@ -547,14 +572,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                       order: e.target.value === 'FIR' ? 48 : 4,
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[12.5px]"
+                  className="sonora-select w-full px-3 py-1.5 text-[12.5px]"
                 >
                   <option value="IIR">IIR Butterworth</option>
                   <option value="FIR">FIR Windowed-Sinc</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+                <label className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   <span>Jenis Filter</span>
                   <ProvNumber id="param.eeg.notch_hz" kind="Parameter" compact>
                     Notch 50 Hz
@@ -566,7 +591,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   onChange={(e) =>
                     onUpdateFilterConfig({ type: e.target.value as FilterConfig['type'] })
                   }
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[12.5px]"
+                  className="sonora-select w-full px-3 py-1.5 text-[12.5px]"
                 >
                   <option value="bandpass">Band-pass</option>
                   <option value="highpass">High-pass</option>
@@ -596,7 +621,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     onChange={(e) =>
                       onUpdateFilterConfig({ cutoffHz: Number(e.target.value) || 1 })
                     }
-                    className="w-16 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1.5 font-mono text-[12px]"
+                    className="w-16 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
                   />
                   <input
                     type="number"
@@ -607,7 +632,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     onChange={(e) =>
                       onUpdateFilterConfig({ cutoffHighHz: Number(e.target.value) || 40 })
                     }
-                    className="w-16 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1.5 font-mono text-[12px]"
+                    className="w-16 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
                   />
                 </div>
               </div>
@@ -626,7 +651,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   onChange={(e) =>
                     onUpdateFilterConfig({ order: Math.max(1, Number(e.target.value) || 4) })
                   }
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 font-mono text-[12.5px]"
+                  className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-[12.5px]"
                 />
               </div>
             </div>
@@ -634,279 +659,332 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
         </section>
       )}
 
-      {/* 3. VISUALIZATIONS */}
+      {/* 3. VISUALIZATIONS + CREAM LEGEND CARD */}
       {dataset && focusData && (
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {/* Waveform Raw vs Filtered */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Gelombang EEG Kanal <span data-prov-ignore="true">{activeFocus}</span> (Mentah vs. Terfilter)
-            </h3>
-            <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-              Amplitudo terukur (µV) sepanjang jendela waktu{' '}
-              <ProvNumber id="eeg.window.range" kind="Parameter" compact>
-                {startSec.toFixed(1)}–{endSec.toFixed(1)} s
-              </ProvNumber>
-              .
-            </p>
-            <PlotlyChart
-              isDark={isDark}
-              height={240}
-              data={[
-                {
-                  x: focusData.timeSec,
-                  y: Array.from(focusData.raw),
-                  type: 'scatter',
-                  mode: 'lines',
-                  name: `Raw ${activeFocus}`,
-                  line: { color: lineRaw, width: 1.1 },
-                },
-                ...(focusData.filtered
-                  ? [
-                      {
-                        x: focusData.timeSec,
-                        y: Array.from(focusData.filtered),
-                        type: 'scatter' as const,
-                        mode: 'lines' as const,
-                        name: `Filtered ${activeFocus}`,
-                        line: { color: lineFilt, width: 1.5 },
-                      },
-                    ]
-                  : []),
-              ]}
-              layout={{
-                xaxis: { title: { text: 'Waktu (detik)' } },
-                yaxis: { title: { text: 'Amplitudo (µV)' } },
-              }}
-            />
+        <section className="space-y-4">
+          <div className="sonora-card-cream flex flex-wrap items-center gap-4 px-5 py-3 text-[13px]" data-prov-ignore="true">
+            <span className="font-bold text-[var(--heading)]">Legenda Pita &amp; Sinyal EEG:</span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: lineRaw }} />
+              Mentah (Raw)
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: lineFilt }} />
+              Terfilter
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: plotColors.delta }} />
+              Delta
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: plotColors.theta }} />
+              Theta
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: plotColors.alpha }} />
+              Alpha
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: plotColors.beta }} />
+              Beta
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className="sonora-legend-swatch" style={{ backgroundColor: plotColors.gamma }} />
+              Gamma
+            </span>
           </div>
 
-          {/* FFT & Welch PSD */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                {processedFocus ? 'Power Spectral Density (Welch PSD) · ' : 'Spektrum FFT · '}
-                <span data-prov-ignore="true">{activeFocus}</span>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {/* Waveform Raw vs Filtered */}
+            <div className="sonora-card sonora-accent-warm p-5">
+              <h3 className="text-[16.5px] text-[var(--heading)]">
+                <span data-prov-ignore="true">Gambar 1. </span>
+                Gelombang EEG Kanal <span data-prov-ignore="true">{activeFocus}</span> (Mentah vs. Terfilter)
               </h3>
-              <span className="inline-flex items-center gap-1">
-                <ProvNumber id="param.eeg.welch_nperseg" kind="Parameter" compact>
-                  n={dataset.samplingRateHz >= 256 ? 512 : 256}
+              <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                Amplitudo terukur (µV) sepanjang jendela waktu{' '}
+                <ProvNumber id="eeg.window.range" kind="Parameter" compact>
+                  {startSec.toFixed(1)}–{endSec.toFixed(1)} s
                 </ProvNumber>
-                <ProvNumber id="param.eeg.welch_overlap_ratio" kind="Parameter" compact>
-                  50%
-                </ProvNumber>
-              </span>
-            </div>
-            <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-              Pita standar:{' '}
-              <ProvNumber id="param.eeg.band_delta_hz" kind="Rujukan" compact>Delta (0,5–4)</ProvNumber>,{' '}
-              <ProvNumber id="param.eeg.band_theta_hz" kind="Rujukan" compact>Theta (4–8)</ProvNumber>,{' '}
-              <ProvNumber id="param.eeg.band_alpha_hz" kind="Rujukan" compact>Alpha (8–13)</ProvNumber>,{' '}
-              <ProvNumber id="param.eeg.band_beta_hz" kind="Rujukan" compact>Beta (13–30)</ProvNumber>, dan{' '}
-              <ProvNumber id="param.eeg.band_gamma_hz" kind="Rujukan" compact>Gamma (30–40 Hz)</ProvNumber>.
-            </p>
-            {processedFocus ? (
+                .
+              </p>
               <PlotlyChart
                 isDark={isDark}
                 height={240}
                 data={[
                   {
-                    x: processedFocus.psdBefore.frequencies.filter((f) => f <= Math.min(60, nyquist)),
-                    y: processedFocus.psdBefore.psd.slice(
-                      0,
-                      processedFocus.psdBefore.frequencies.filter((f) => f <= Math.min(60, nyquist))
-                        .length
-                    ),
+                    x: focusData.timeSec,
+                    y: Array.from(focusData.raw),
                     type: 'scatter',
                     mode: 'lines',
-                    name: 'PSD Sebelum',
-                    line: { color: lineRaw, width: 1.3 },
+                    name: `Raw ${activeFocus}`,
+                    line: { color: lineRaw, width: 1.2 },
                   },
-                  {
-                    x: processedFocus.psdAfter.frequencies.filter((f) => f <= Math.min(60, nyquist)),
-                    y: processedFocus.psdAfter.psd.slice(
-                      0,
-                      processedFocus.psdAfter.frequencies.filter((f) => f <= Math.min(60, nyquist))
-                        .length
-                    ),
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: 'PSD Sesudah',
-                    line: { color: lineFilt, width: 1.6 },
-                  },
+                  ...(focusData.filtered
+                    ? [
+                        {
+                          x: focusData.timeSec,
+                          y: Array.from(focusData.filtered),
+                          type: 'scatter' as const,
+                          mode: 'lines' as const,
+                          name: `Filtered ${activeFocus}`,
+                          line: { color: lineFilt, width: 1.6 },
+                        },
+                      ]
+                    : []),
                 ]}
                 layout={{
-                  xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, Math.min(60, nyquist)] },
-                  yaxis: { title: { text: 'PSD (µV²/Hz)' } },
+                  xaxis: { title: { text: 'Waktu (detik)' } },
+                  yaxis: { title: { text: 'Amplitudo (µV)' } },
                 }}
               />
-            ) : (
-              fftComparison && (
+            </div>
+
+            {/* FFT & Welch PSD */}
+            <div className="sonora-card sonora-accent-ocean p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 2. </span>
+                  {processedFocus ? 'Power Spectral Density (Welch PSD) · ' : 'Spektrum FFT · '}
+                  <span data-prov-ignore="true">{activeFocus}</span>
+                </h3>
+                <span className="inline-flex items-center gap-1">
+                  <ProvNumber id="param.eeg.welch_nperseg" kind="Parameter" compact>
+                    n={dataset.samplingRateHz >= 256 ? 512 : 256}
+                  </ProvNumber>
+                  <ProvNumber id="param.eeg.welch_overlap_ratio" kind="Parameter" compact>
+                    50%
+                  </ProvNumber>
+                </span>
+              </div>
+              <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                Pita standar:{' '}
+                <ProvNumber id="param.eeg.band_delta_hz" kind="Rujukan" compact>Delta (0,5–4)</ProvNumber>,{' '}
+                <ProvNumber id="param.eeg.band_theta_hz" kind="Rujukan" compact>Theta (4–8)</ProvNumber>,{' '}
+                <ProvNumber id="param.eeg.band_alpha_hz" kind="Rujukan" compact>Alpha (8–13)</ProvNumber>,{' '}
+                <ProvNumber id="param.eeg.band_beta_hz" kind="Rujukan" compact>Beta (13–30)</ProvNumber>, dan{' '}
+                <ProvNumber id="param.eeg.band_gamma_hz" kind="Rujukan" compact>Gamma (30–40 Hz)</ProvNumber>.
+              </p>
+              {processedFocus ? (
                 <PlotlyChart
                   isDark={isDark}
                   height={240}
                   data={[
                     {
-                      x: fftComparison.rawFft.frequencies.filter((f) => f <= Math.min(60, nyquist)),
-                      y: fftComparison.rawFft.magnitudeLinear.slice(
+                      x: processedFocus.psdBefore.frequencies.filter((f) => f <= Math.min(60, nyquist)),
+                      y: processedFocus.psdBefore.psd.slice(
                         0,
-                        fftComparison.rawFft.frequencies.filter((f) => f <= Math.min(60, nyquist))
+                        processedFocus.psdBefore.frequencies.filter((f) => f <= Math.min(60, nyquist))
                           .length
                       ),
                       type: 'scatter',
                       mode: 'lines',
-                      name: 'FFT Mentah',
-                      line: { color: lineRaw, width: 1.3 },
+                      name: 'PSD Sebelum',
+                      line: { color: lineRaw, width: 1.4 },
+                    },
+                    {
+                      x: processedFocus.psdAfter.frequencies.filter((f) => f <= Math.min(60, nyquist)),
+                      y: processedFocus.psdAfter.psd.slice(
+                        0,
+                        processedFocus.psdAfter.frequencies.filter((f) => f <= Math.min(60, nyquist))
+                          .length
+                      ),
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: 'PSD Sesudah',
+                      line: { color: lineFilt, width: 1.8 },
                     },
                   ]}
                   layout={{
                     xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, Math.min(60, nyquist)] },
-                    yaxis: { title: { text: 'Magnitudo (µV)' } },
+                    yaxis: { title: { text: 'PSD (µV²/Hz)' } },
                   }}
                 />
-              )
-            )}
-          </div>
+              ) : (
+                fftComparison && (
+                  <PlotlyChart
+                    isDark={isDark}
+                    height={240}
+                    data={[
+                      {
+                        x: fftComparison.rawFft.frequencies.filter((f) => f <= Math.min(60, nyquist)),
+                        y: fftComparison.rawFft.magnitudeLinear.slice(
+                          0,
+                          fftComparison.rawFft.frequencies.filter((f) => f <= Math.min(60, nyquist))
+                            .length
+                        ),
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'FFT Mentah',
+                        line: { color: lineRaw, width: 1.4 },
+                      },
+                    ]}
+                    layout={{
+                      xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, Math.min(60, nyquist)] },
+                      yaxis: { title: { text: 'Magnitudo (µV)' } },
+                    }}
+                  />
+                )
+              )}
+            </div>
 
-          {/* Spectrogram */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Spektrogram EEG · <span data-prov-ignore="true">{activeFocus}</span>
-            </h3>
-            <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
-              Evolusi waktu-frekuensi (
-              <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
-                0–{Math.min(60, nyquist)} Hz
-              </ProvNumber>
-              ).
-            </p>
-            {eegSpec && (
-              <PlotlyChart
-                isDark={isDark}
-                height={240}
-                data={[
-                  {
-                    x: eegSpec.times,
-                    y: eegSpec.frequencies,
-                    z: eegSpec.zDb,
-                    type: 'heatmap',
-                    colorscale: 'Viridis',
-                    colorbar: { thickness: 10, title: { text: 'dB' } },
-                  },
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Waktu (detik)' } },
-                  yaxis: { title: { text: 'Frekuensi (Hz)' } },
-                }}
-              />
-            )}
-          </div>
+            {/* Spectrogram */}
+            <div className="sonora-card sonora-accent-coral p-5">
+              <h3 className="text-[16.5px] text-[var(--heading)]">
+                <span data-prov-ignore="true">Gambar 3. </span>
+                Spektrogram EEG · <span data-prov-ignore="true">{activeFocus}</span>
+              </h3>
+              <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
+                Evolusi waktu-frekuensi (
+                <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
+                  0–{Math.min(60, nyquist)} Hz
+                </ProvNumber>
+                ).
+              </p>
+              {eegSpec && (
+                <PlotlyChart
+                  isDark={isDark}
+                  height={240}
+                  data={[
+                    {
+                      x: eegSpec.times,
+                      y: eegSpec.frequencies,
+                      z: eegSpec.zDb,
+                      type: 'heatmap',
+                      colorscale: 'Viridis',
+                      colorbar: { thickness: 10, title: { text: 'dB' } },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Waktu (detik)' } },
+                    yaxis: { title: { text: 'Frekuensi (Hz)' } },
+                  }}
+                />
+              )}
+            </div>
 
-          {/* Frequency Band Table */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Analisis Pita Frekuensi EEG · <span data-prov-ignore="true">{activeFocus}</span>
-            </h3>
-            <p className="mb-3 text-[12px] text-[var(--text-secondary)]">
-              Daya pita terukur (µV² dan %) hanya untuk pita di bawah batas Nyquist (
-              <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
-                {nyquist} Hz
-              </ProvNumber>
-              ).
-            </p>
+            {/* Frequency Band Table */}
+            <div className="sonora-card sonora-accent-warm p-5">
+              <h3 className="text-[16.5px] text-[var(--heading)]">
+                Analisis Pita Frekuensi EEG · <span data-prov-ignore="true">{activeFocus}</span>
+              </h3>
+              <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
+                Daya pita terukur (µV² dan %) hanya untuk pita di bawah batas Nyquist (
+                <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
+                  {nyquist} Hz
+                </ProvNumber>
+                ).
+              </p>
 
-            {processedFocus ? (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[12.5px]">
-                  <thead>
-                    <tr className="border-b border-[var(--border)] text-[var(--text-secondary)]">
-                      <th className="py-2 font-medium">Pita</th>
-                      <th className="py-2 font-medium">Rentang</th>
-                      <th className="py-2 text-right font-medium">Sebelum (µV²)</th>
-                      <th className="py-2 text-right font-medium">Sesudah (µV²)</th>
-                      <th className="py-2 text-right font-medium">Relatif (%)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)] font-mono tabular-nums">
-                    {processedFocus.bands.map((b) => {
-                      const bKey = b.band.toLowerCase();
-                      return (
-                        <tr key={b.band}>
-                          <td className="py-2 font-sans font-medium text-[var(--text-primary)]">
-                            {b.band}
-                          </td>
-                          <td className="py-2 text-[var(--text-secondary)]">
-                            <ProvNumber id={`param.eeg.band_${bKey}_hz`} kind="Rujukan" compact>
-                              {b.rangeHz}
-                            </ProvNumber>
-                          </td>
-                          <td className="py-2 text-right">
-                            {b.supported && b.powerBefore !== null ? (
-                              <ProvNumber id={`eeg.band.${bKey}.before`} kind={eegCalcKind} compact>
-                                {b.powerBefore.toFixed(2)}
+              {processedFocus ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
+                        <th className="py-2 font-bold">Pita</th>
+                        <th className="py-2 font-bold">Rentang</th>
+                        <th className="py-2 text-right font-bold">Sebelum (µV²)</th>
+                        <th className="py-2 text-right font-bold">Sesudah (µV²)</th>
+                        <th className="py-2 text-right font-bold">Relatif (%)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--divider)] font-mono tabular-nums">
+                      {processedFocus.bands.map((b) => {
+                        const bKey = b.band.toLowerCase();
+                        const bandColor =
+                          bKey === 'delta'
+                            ? plotColors.delta
+                            : bKey === 'theta'
+                              ? plotColors.theta
+                              : bKey === 'alpha'
+                                ? plotColors.alpha
+                                : bKey === 'beta'
+                                  ? plotColors.beta
+                                  : plotColors.gamma;
+                        return (
+                          <tr key={b.band}>
+                            <td className="py-2 font-sans font-semibold text-[var(--heading)]">
+                              <span className="inline-flex items-center gap-2">
+                                <span
+                                  className="sonora-legend-swatch"
+                                  style={{ backgroundColor: bandColor }}
+                                />
+                                {b.band}
+                              </span>
+                            </td>
+                            <td className="py-2 text-[var(--text-secondary)]">
+                              <ProvNumber id={`param.eeg.band_${bKey}_hz`} kind="Rujukan" compact>
+                                {b.rangeHz}
                               </ProvNumber>
-                            ) : (
-                              <ProvNumber id={`eeg.band.${bKey}.before`} missingReason="Melebihi batas Nyquist">
-                                –
-                              </ProvNumber>
-                            )}
-                          </td>
-                          <td className="py-2 text-right font-semibold text-[var(--accent)]">
-                            {b.supported && b.powerAfter !== null ? (
-                              <ProvNumber id={`eeg.band.${bKey}.after`} kind={eegCalcKind} compact>
-                                {b.powerAfter.toFixed(2)}
-                              </ProvNumber>
-                            ) : (
-                              <ProvNumber id={`eeg.band.${bKey}.after`} missingReason="Melebihi batas Nyquist">
-                                –
-                              </ProvNumber>
-                            )}
-                          </td>
-                          <td className="py-2 text-right">
-                            {b.supported && b.relativeAfterPct !== null ? (
-                              <ProvNumber id={`eeg.band.${bKey}.rel_pct`} kind={eegCalcKind} compact>
-                                {b.relativeAfterPct.toFixed(1)}%
-                              </ProvNumber>
-                            ) : (
-                              <ProvNumber id={`eeg.band.${bKey}.rel_pct`} missingReason="Melebihi batas Nyquist">
-                                –
-                              </ProvNumber>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    <tr className="border-t-2 border-[var(--border)] bg-[var(--surface-subtle)]/60 font-semibold">
-                      <td className="py-2 font-sans text-[var(--text-primary)]">P_total (5 Pita)</td>
-                      <td className="py-2 text-[var(--text-secondary)]">
-                        <ProvNumber id="param.eeg.cutoff_high_hz" kind="Rujukan" compact>
-                          0.5–40 Hz
-                        </ProvNumber>
-                      </td>
-                      <td className="py-2 text-right">
-                        <ProvNumber id="eeg.band.total.before" kind={eegCalcKind} compact>
-                          {processedFocus.totalBandPowerBefore.toFixed(2)}
-                        </ProvNumber>
-                      </td>
-                      <td className="py-2 text-right text-[var(--accent)]">
-                        <ProvNumber id="eeg.band.total.after" kind={eegCalcKind} compact>
-                          {processedFocus.totalBandPowerAfter.toFixed(2)}
-                        </ProvNumber>
-                      </td>
-                      <td className="py-2 text-right">
-                        <ProvNumber id="eeg.band.total.after" kind={eegCalcKind} compact>
-                          100.0%
-                        </ProvNumber>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] text-[12.5px] text-[var(--text-secondary)]">
-                Klik &ldquo;Jalankan Analisis EEG&rdquo; untuk menghitung daya pita Delta–Gamma.
-              </div>
-            )}
+                            </td>
+                            <td className="py-2 text-right">
+                              {b.supported && b.powerBefore !== null ? (
+                                <ProvNumber id={`eeg.band.${bKey}.before`} kind={eegCalcKind} compact>
+                                  {b.powerBefore.toFixed(2)}
+                                </ProvNumber>
+                              ) : (
+                                <ProvNumber id={`eeg.band.${bKey}.before`} missingReason="Melebihi batas Nyquist">
+                                  –
+                                </ProvNumber>
+                              )}
+                            </td>
+                            <td className="py-2 text-right font-semibold text-[var(--accent-text)]">
+                              {b.supported && b.powerAfter !== null ? (
+                                <ProvNumber id={`eeg.band.${bKey}.after`} kind={eegCalcKind} compact>
+                                  {b.powerAfter.toFixed(2)}
+                                </ProvNumber>
+                              ) : (
+                                <ProvNumber id={`eeg.band.${bKey}.after`} missingReason="Melebihi batas Nyquist">
+                                  –
+                                </ProvNumber>
+                              )}
+                            </td>
+                            <td className="py-2 text-right">
+                              {b.supported && b.relativeAfterPct !== null ? (
+                                <ProvNumber id={`eeg.band.${bKey}.rel_pct`} kind={eegCalcKind} compact>
+                                  {b.relativeAfterPct.toFixed(1)}%
+                                </ProvNumber>
+                              ) : (
+                                <ProvNumber id={`eeg.band.${bKey}.rel_pct`} missingReason="Melebihi batas Nyquist">
+                                  –
+                                </ProvNumber>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="border-t-2 border-[var(--border)] bg-[var(--surface-alt)] font-semibold">
+                        <td className="py-2 font-sans text-[var(--heading)]">P_total (5 Pita)</td>
+                        <td className="py-2 text-[var(--text-secondary)]">
+                          <ProvNumber id="param.eeg.cutoff_high_hz" kind="Rujukan" compact>
+                            0.5–40 Hz
+                          </ProvNumber>
+                        </td>
+                        <td className="py-2 text-right">
+                          <ProvNumber id="eeg.band.total.before" kind={eegCalcKind} compact>
+                            {processedFocus.totalBandPowerBefore.toFixed(2)}
+                          </ProvNumber>
+                        </td>
+                        <td className="py-2 text-right text-[var(--accent-text)]">
+                          <ProvNumber id="eeg.band.total.after" kind={eegCalcKind} compact>
+                            {processedFocus.totalBandPowerAfter.toFixed(2)}
+                          </ProvNumber>
+                        </td>
+                        <td className="py-2 text-right">
+                          <ProvNumber id="eeg.band.total.after" kind={eegCalcKind} compact>
+                            100.0%
+                          </ProvNumber>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="flex h-[200px] items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-alt)] text-[13.5px] text-[var(--text-secondary)]">
+                  Klik &ldquo;Jalankan Analisis EEG&rdquo; untuk menghitung daya pita Delta–Gamma.
+                </div>
+              )}
+            </div>
           </div>
         </section>
       )}
