@@ -69,11 +69,11 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
       {/* Header & Exports */}
       <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[20px] text-[var(--heading)]">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[18px] sm:text-[20px] text-[var(--heading)]">
               Evaluasi Performa Reduksi Noise Audio
             </h2>
-            <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-[14px] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
               {noisyAudio ? (
                 <>
                   Berkas aktif: <span data-prov-ignore="true">{noisyAudio.name}</span> · Skenario {scenario}
@@ -139,18 +139,18 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
         </h3>
 
         <div className="overflow-x-auto rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-3">
-          <table className="w-full border-collapse text-left text-[13.5px]">
+          <table className="w-full min-w-[700px] border-collapse text-left text-[13.5px]">
             <thead>
               <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
-                <th className="py-2.5 pr-3 font-bold">Keluaran Sinyal</th>
-                <th className="px-3 py-2.5 text-right font-bold">
+                <th className="py-2.5 pr-3 font-bold whitespace-nowrap">Keluaran Sinyal</th>
+                <th className="px-3 py-2.5 text-right font-bold whitespace-nowrap">
                   SNR {scenario === 'B' ? '(Estimasi dB)' : '(dB)'}
                 </th>
-                <th className="px-3 py-2.5 text-right font-bold">ΔSNR (dB)</th>
-                <th className="px-3 py-2.5 text-right font-bold">MSE</th>
-                <th className="px-3 py-2.5 text-right font-bold">RMSE</th>
-                <th className="px-3 py-2.5 text-right font-bold">Latensi / Blok (ms)</th>
-                <th className="pl-3 py-2.5 text-right font-bold">Real-Time Factor (RTF)</th>
+                <th className="px-3 py-2.5 text-right font-bold whitespace-nowrap">ΔSNR (dB)</th>
+                <th className="px-3 py-2.5 text-right font-bold whitespace-nowrap">MSE</th>
+                <th className="px-3 py-2.5 text-right font-bold whitespace-nowrap">RMSE</th>
+                <th className="px-3 py-2.5 text-right font-bold whitespace-nowrap">Latensi / Blok (ms)</th>
+                <th className="pl-3 py-2.5 text-right font-bold whitespace-nowrap">Real-Time Factor (RTF)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--divider)] font-mono tabular-nums">

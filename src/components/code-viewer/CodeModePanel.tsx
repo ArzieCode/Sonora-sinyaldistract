@@ -337,17 +337,17 @@ export const CodeModePanel: React.FC<CodeModePanelProps> = (props) => {
   };
 
   return (
-    <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
+    <section className="sonora-card sonora-accent-ocean p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b sonora-divider pb-3">
-        <div>
-          <h2 className="text-[18px] font-semibold text-[var(--heading)]">{spec.title}</h2>
-          <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">{spec.libraries}</p>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] sm:text-[18px] font-semibold text-[var(--heading)]">{spec.title}</h2>
+          <p className="mt-0.5 text-[13.5px] sm:text-[14px] text-[var(--text-secondary)]">{spec.libraries}</p>
         </div>
 
         <button
           type="button"
           onClick={handleCopy}
-          className="sonora-pill-ocean inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px]"
+          className="sonora-pill-ocean inline-flex w-full items-center justify-center gap-1.5 px-4 py-1.5 text-[13px] sm:w-auto"
         >
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           {copied ? 'Tersalin' : 'Salin Kode'}
@@ -356,23 +356,23 @@ export const CodeModePanel: React.FC<CodeModePanelProps> = (props) => {
 
       {/* Formula & Parameter Context */}
       <div data-prov-ignore="true" className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
+        <div className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
           <div className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Rumus Matematis &amp; Konfigurasi Aktif
           </div>
-          <div className="mt-1.5 overflow-x-auto font-mono text-[13px] text-[var(--text-primary)]">
+          <div className="mt-1.5 overflow-x-auto font-mono text-[13px] text-[var(--text-primary)] [overflow-wrap:anywhere]">
             {spec.formula}
           </div>
-          <div className="mt-1.5 font-mono text-[12.5px] text-[var(--accent-text)]">
+          <div className="mt-1.5 font-mono text-[12.5px] text-[var(--accent-text)] [overflow-wrap:anywhere]">
             {spec.parametersSummary}
           </div>
         </div>
 
-        <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
+        <div className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
           <div className="text-[12px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Input / Output &amp; Langkah Pemrosesan
           </div>
-          <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">{spec.ioExplanation}</p>
+          <p className="mt-1 text-[13.5px] text-[var(--text-secondary)] [overflow-wrap:anywhere]">{spec.ioExplanation}</p>
           <ol className="mt-1.5 list-inside list-decimal space-y-0.5 text-[13.5px] text-[var(--text-primary)]">
             {spec.steps.map((step) => (
               <li key={step}>{step}</li>
@@ -382,8 +382,8 @@ export const CodeModePanel: React.FC<CodeModePanelProps> = (props) => {
       </div>
 
       {/* Syntax-Highlighted Code Frame */}
-      <div className="overflow-x-auto rounded-2xl border-2 border-[var(--code-border)] bg-[var(--code-bg)] p-4">
-        <pre className="font-mono text-[13px] leading-relaxed text-[var(--code-text)]">
+      <div className="overflow-x-auto rounded-2xl border-2 border-[var(--code-border)] bg-[var(--code-bg)] p-3.5 sm:p-4">
+        <pre className="font-mono text-[12.5px] sm:text-[13px] leading-relaxed text-[var(--code-text)]">
           <code>{spec.code}</code>
         </pre>
       </div>

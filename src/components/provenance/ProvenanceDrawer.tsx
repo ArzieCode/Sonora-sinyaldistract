@@ -157,15 +157,15 @@ export const ProvenanceDrawer: React.FC = () => {
                       <div className="text-[11px] text-[var(--text-secondary)]">Status</div>
                       <div className="mt-0.5 font-mono text-[12.5px]">{record.status}</div>
                     </div>
-                    <div className="col-span-2">
+                    <div className="col-span-2 min-w-0">
                       <div className="text-[11px] text-[var(--text-secondary)]">Sumber Data / Perangkat</div>
-                      <div className="mt-0.5 font-mono text-[12px] text-[var(--text-primary)]">
+                      <div className="mt-0.5 font-mono text-[12px] text-[var(--text-primary)] [overflow-wrap:anywhere]">
                         {record.source || '—'}
                       </div>
                     </div>
-                    <div className="col-span-2">
+                    <div className="col-span-2 min-w-0">
                       <div className="text-[11px] text-[var(--text-secondary)]">Timestamp Tercatat</div>
-                      <div className="mt-0.5 font-mono text-[11.5px] text-[var(--text-secondary)]">
+                      <div className="mt-0.5 font-mono text-[11.5px] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
                         {record.timestamp || '—'}
                       </div>
                     </div>
@@ -283,7 +283,7 @@ export const ProvenanceDrawer: React.FC = () => {
                     <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Perangkat / Berkas Sumber
                     </div>
-                    <div className="mt-1 font-mono text-[13.5px] font-medium text-[var(--text-primary)]">
+                    <div className="mt-1 font-mono text-[13.5px] font-medium text-[var(--text-primary)] [overflow-wrap:anywhere]">
                       {record.source || 'Belum tercatat'}
                     </div>
                   </div>
@@ -303,7 +303,7 @@ export const ProvenanceDrawer: React.FC = () => {
                           return (
                             <div
                               key={rid}
-                              className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5 text-[13px] leading-relaxed"
+                              className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5 text-[13px] leading-relaxed [overflow-wrap:anywhere]"
                             >
                               <div className="font-mono text-[11.5px] font-semibold text-[var(--accent-text)]">
                                 {rid}
@@ -326,7 +326,7 @@ export const ProvenanceDrawer: React.FC = () => {
                     <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Lokasi Implementasi Kode (code_ref)
                     </div>
-                    <div className="mt-1.5 font-mono text-[13.5px] font-semibold text-[var(--accent-text)]">
+                    <div className="mt-1.5 font-mono text-[13.5px] font-semibold text-[var(--accent-text)] [overflow-wrap:anywhere]">
                       {record.code_ref}
                     </div>
                   </div>
@@ -335,7 +335,7 @@ export const ProvenanceDrawer: React.FC = () => {
                     <div className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                       Endpoint API Provenance
                     </div>
-                    <div className="mt-1.5 font-mono text-[12.5px] text-[var(--text-primary)]">
+                    <div className="mt-1.5 font-mono text-[12.5px] text-[var(--text-primary)] [overflow-wrap:anywhere]">
                       GET /api/provenance/{encodeURIComponent(record.id)}
                     </div>
                   </div>

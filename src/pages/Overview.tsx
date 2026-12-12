@@ -64,22 +64,20 @@ export const Overview: React.FC<OverviewProps> = ({
           )}
         </div>
 
-        <h2 className="mt-2 max-w-4xl text-[24px] leading-snug text-[var(--heading)]">
+        <h2 className="mt-2 max-w-4xl text-[19px] leading-snug text-[var(--heading)] sm:text-[22px] lg:text-[24px]">
           Perancangan Sistem Reduksi Noise Audio Real-Time Berbasis Filter Digital dan Analisis Spektral
         </h2>
 
-        <p className="mt-2.5 max-w-4xl text-[15px] leading-relaxed text-[var(--text-secondary)]">
+        <p className="mt-2.5 max-w-4xl text-[14.5px] leading-relaxed text-[var(--text-secondary)] sm:text-[15px]">
           SONORA adalah lingkungan eksperimen ilmiah untuk merancang, menguji, dan mengevaluasi sistem reduksi noise audio menggunakan Filter FIR, Filter IIR Butterworth, dan Spectral Subtraction—didukung oleh analisis Fourier, spektrogram waktu-frekuensi, analisis sinyal EEG offline, serta eksplorasi hubungan temporal Audio–EEG.
         </p>
 
         <div className="mt-5 grid grid-cols-1 gap-4 border-t sonora-divider pt-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
+          <div className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
             <div className="text-[12px] font-bold text-[var(--text-secondary)]">Status Input Audio</div>
-            <div className="mt-1 font-mono text-[14px] font-semibold text-[var(--heading)]">
+            <div className="mt-1.5 font-mono text-[14px] font-semibold text-[var(--heading)]">
               {noisyAudio ? (
-                <span className="inline-flex flex-wrap items-center gap-1">
-                  <span data-prov-ignore="true">{noisyAudio.name}</span>
-                  <span>(</span>
+                <div className="space-y-1">
                   <ProvNumber
                     id="audio.input.sample_rate"
                     kind={noisyAudio.isDemoData ? 'DEMO' : 'Terukur'}
@@ -89,8 +87,14 @@ export const Overview: React.FC<OverviewProps> = ({
                       {noisyAudio.sampleRate.toLocaleString('id-ID')} Hz
                     </span>
                   </ProvNumber>
-                  <span>)</span>
-                </span>
+                  <div
+                    className="truncate font-mono text-[12px] font-medium text-[var(--text-primary)]"
+                    title={noisyAudio.name}
+                    data-prov-ignore="true"
+                  >
+                    {noisyAudio.name}
+                  </div>
+                </div>
               ) : (
                 <ProvNumber id="audio.input.sample_rate" missingReason="Belum ada berkas audio">
                   –
@@ -108,12 +112,11 @@ export const Overview: React.FC<OverviewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
+          <div className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
             <div className="text-[12px] font-bold text-[var(--text-secondary)]">Status Dataset EEG</div>
-            <div className="mt-1 font-mono text-[14px] font-semibold text-[var(--heading)]">
+            <div className="mt-1.5 font-mono text-[14px] font-semibold text-[var(--heading)]">
               {eegDataset ? (
-                <span className="inline-flex flex-wrap items-center gap-1">
-                  <span data-prov-ignore="true">{eegDataset.name}</span>
+                <div className="space-y-1">
                   <ProvNumber
                     id="eeg.dataset.channels"
                     kind={eegDataset.isSyntheticCalibration ? 'DEMO' : 'Terukur'}
@@ -123,7 +126,14 @@ export const Overview: React.FC<OverviewProps> = ({
                       {eegDataset.channelNames.length} ch
                     </span>
                   </ProvNumber>
-                </span>
+                  <div
+                    className="truncate font-mono text-[12px] font-medium text-[var(--text-primary)]"
+                    title={eegDataset.name}
+                    data-prov-ignore="true"
+                  >
+                    {eegDataset.name}
+                  </div>
+                </div>
               ) : (
                 'Belum ada dataset EEG'
               )}
@@ -133,7 +143,7 @@ export const Overview: React.FC<OverviewProps> = ({
                 eegDataset.isSyntheticCalibration ? (
                   'DEMO DATA (Kalibrasi Non-Fisiologis)'
                 ) : (
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex flex-wrap items-center gap-1">
                     Offline ·{' '}
                     <ProvNumber id="eeg.dataset.fs" kind="Terukur" compact>
                       {eegDataset.samplingRateHz} Hz
@@ -146,14 +156,14 @@ export const Overview: React.FC<OverviewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
+          <div className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
             <div className="text-[12px] font-bold text-[var(--text-secondary)]">Mode Aktif</div>
             <div className="mt-1 text-[14.5px] font-semibold text-[var(--heading)]">
               {appMode === 'interpretation' ? 'Mode Interpretasi (Indonesia)' : 'Mode Kode (Python)'}
             </div>
             <div className="mt-1.5 text-[12px] text-[var(--text-secondary)]">
               {audioResults.length > 0 ? (
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex flex-wrap items-center gap-1">
                   <ProvNumber id="eval.methods.count" kind="Dihitung" compact>
                     <span className="sonora-big-num sonora-num-underline-warm text-[17px]">
                       {audioResults.length}
@@ -167,7 +177,7 @@ export const Overview: React.FC<OverviewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
+          <div className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-3.5">
             <div className="text-[12px] font-bold text-[var(--text-secondary)]">Modul Tersedia</div>
             <div className="mt-1 text-[14.5px] font-semibold text-[var(--heading)]">
               Audio, EEG, Relasi, Lab, Evaluasi
@@ -180,15 +190,15 @@ export const Overview: React.FC<OverviewProps> = ({
       </section>
 
       {/* Three Main Research Modules */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
         <button
           type="button"
           onClick={() => onNavigate('audio')}
           className="sonora-card-alt sonora-accent-ocean group flex flex-col justify-between p-5 text-left transition-transform duration-150 hover:-translate-y-0.5"
         >
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] text-[var(--accent-text)]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] text-[var(--accent-text)]">
                 <AudioWaveform className="h-5 w-5" />
               </div>
               <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-[12px] font-bold text-[var(--accent-text)]">
@@ -202,8 +212,9 @@ export const Overview: React.FC<OverviewProps> = ({
               Reduksi noise audio menggunakan Filter FIR, IIR Butterworth, dan Spectral Subtraction lengkap dengan spektrogram STFT, respons frekuensi, serta perbandingan audio asli vs terfilter.
             </p>
           </div>
-          <div className="sonora-pill-ocean mt-5 inline-flex w-fit items-center gap-1.5 px-4 py-1.5 text-[13px]">
-            Buka Live Audio Processing <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+          <div className="sonora-pill-ocean mt-5 inline-flex w-full items-center justify-center gap-1.5 px-4 py-1.5 text-[12.5px] sm:w-fit sm:text-[13px]">
+            <span>Buka Live Audio Processing</span>
+            <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
           </div>
         </button>
 
@@ -212,9 +223,9 @@ export const Overview: React.FC<OverviewProps> = ({
           onClick={() => onNavigate('eeg')}
           className="sonora-card-alt sonora-accent-coral group flex flex-col justify-between p-5 text-left transition-transform duration-150 hover:-translate-y-0.5"
         >
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] text-[var(--accent-coral-text)]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] text-[var(--accent-coral-text)]">
                 <Brain className="h-5 w-5" />
               </div>
               <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-[12px] font-bold text-[var(--text-secondary)]">
@@ -228,8 +239,9 @@ export const Overview: React.FC<OverviewProps> = ({
               Pemuatan dataset EEG CSV/EDF, pemetaan kolom &amp; frekuensi cuplik, filtering band-pass offline, Welch PSD, spektrogram, dan analisis daya pita Delta hingga Gamma.
             </p>
           </div>
-          <div className="sonora-pill-coral mt-5 inline-flex w-fit items-center gap-1.5 px-4 py-1.5 text-[13px]">
-            Buka EEG Analysis <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+          <div className="sonora-pill-coral mt-5 inline-flex w-full items-center justify-center gap-1.5 px-4 py-1.5 text-[12.5px] sm:w-fit sm:text-[13px]">
+            <span>Buka EEG Analysis</span>
+            <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
           </div>
         </button>
 
@@ -238,9 +250,9 @@ export const Overview: React.FC<OverviewProps> = ({
           onClick={() => onNavigate('relationship')}
           className="sonora-card-alt sonora-accent-warm group flex flex-col justify-between p-5 text-left transition-transform duration-150 hover:-translate-y-0.5"
         >
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] text-[var(--heading)]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border)] bg-[var(--surface)] text-[var(--heading)]">
                 <GitCompareArrows className="h-5 w-5" />
               </div>
               <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-[12px] font-bold text-[var(--text-secondary)]">
@@ -254,8 +266,9 @@ export const Overview: React.FC<OverviewProps> = ({
               Ekstraksi envelope amplitudo audio, penyelarasan temporal, korelasi silang, koherensi spektral, Temporal Response Function (TRF), serta uji permutasi dengan batasan ilmiah ketat.
             </p>
           </div>
-          <div className="sonora-pill-ocean mt-5 inline-flex w-fit items-center gap-1.5 px-4 py-1.5 text-[13px]">
-            Buka Audio–EEG Relationship <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+          <div className="sonora-pill-ocean mt-5 inline-flex w-full items-center justify-center gap-1.5 px-4 py-1.5 text-[12.5px] sm:w-fit sm:text-[13px]">
+            <span>Buka Audio–EEG Relationship</span>
+            <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
           </div>
         </button>
       </section>

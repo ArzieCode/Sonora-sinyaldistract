@@ -40,8 +40,8 @@ export const ParametersAndReferences: React.FC = () => {
     <div className="space-y-6">
       <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b sonora-divider pb-4">
-          <div>
-            <h2 className="text-[20px] text-[var(--heading)]">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[18px] sm:text-[20px] text-[var(--heading)]">
               Parameter Terpusat (params.yaml) &amp; Rujukan IEEE
             </h2>
             <p className="mt-1 max-w-4xl text-[14px] text-[var(--text-secondary)]">
@@ -94,14 +94,14 @@ export const ParametersAndReferences: React.FC = () => {
               Memuat daftar parameter dari <code className="font-mono">/api/params</code>…
             </div>
           ) : (
-            <table className="w-full border-collapse text-left text-[13.5px]">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[13.5px]">
               <thead>
                 <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
-                  <th className="py-2.5 pr-3 font-bold">Parameter</th>
-                  <th className="px-3 py-2.5 font-bold">Nilai &amp; Satuan</th>
-                  <th className="px-3 py-2.5 font-bold">Status</th>
-                  <th className="px-3 py-2.5 font-bold">Rujukan</th>
-                  <th className="pl-3 py-2.5 font-bold">Alasan Pemilihan</th>
+                  <th className="py-2.5 pr-3 font-bold whitespace-nowrap">Parameter</th>
+                  <th className="px-3 py-2.5 font-bold whitespace-nowrap">Nilai &amp; Satuan</th>
+                  <th className="px-3 py-2.5 font-bold whitespace-nowrap">Status</th>
+                  <th className="px-3 py-2.5 font-bold whitespace-nowrap">Rujukan</th>
+                  <th className="pl-3 py-2.5 font-bold whitespace-nowrap">Alasan Pemilihan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--divider)]">
@@ -158,7 +158,7 @@ export const ParametersAndReferences: React.FC = () => {
             <div
               key={ref.id}
               data-prov-ignore="true"
-              className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[13.5px] leading-relaxed"
+              className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[13.5px] leading-relaxed [overflow-wrap:anywhere]"
             >
               <span className="mr-2 font-mono text-[12px] font-semibold text-[var(--accent-text)]">
                 ({ref.id})

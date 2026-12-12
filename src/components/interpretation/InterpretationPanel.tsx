@@ -212,13 +212,13 @@ export const InterpretationPanel: React.FC<InterpretationPanelProps> = ({ contex
   ];
 
   return (
-    <section className="sonora-card sonora-accent-warm p-5 sm:p-6">
+    <section className="sonora-card sonora-accent-warm p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b sonora-divider pb-3">
-        <div>
-          <h2 className="text-[18px] font-semibold text-[var(--heading)]">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] sm:text-[18px] font-semibold text-[var(--heading)]">
             Mode Interpretasi Ilmiah
           </h2>
-          <p className="text-[14px] text-[var(--text-secondary)]">
+          <p className="text-[13.5px] sm:text-[14px] text-[var(--text-secondary)]">
             Penjelasan berbasis aturan (rule-based) yang dihitung langsung dari parameter dan metrik aktual.
           </p>
         </div>
@@ -231,10 +231,10 @@ export const InterpretationPanel: React.FC<InterpretationPanelProps> = ({ contex
         {sections.map((s) => (
           <div
             key={s.title}
-            className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4"
+            className="min-w-0 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4"
           >
             <h3 className="text-[14.5px] font-semibold text-[var(--heading)]">{s.title}</h3>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)] [overflow-wrap:anywhere]">
               {s.body}
             </p>
           </div>

@@ -183,8 +183,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
 
         {/* Instant Sliders */}
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Sampling Rate (Fs)</span>
               <ProvNumber id="lab.param.fs" kind="DEMO" compact className="font-mono font-semibold">
                 {params.sampleRateHz} Hz
@@ -201,8 +201,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Frekuensi Sinyal f₁</span>
               <ProvNumber id="lab.param.f1" kind="DEMO" compact className="font-mono font-semibold">
                 {params.freq1Hz} Hz
@@ -219,8 +219,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Frekuensi Komposit f₂</span>
               <ProvNumber id="lab.param.f2" kind="DEMO" compact className="font-mono font-semibold">
                 {params.freq2Hz} Hz
@@ -237,8 +237,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Amplitudo &amp; Fase</span>
               <ProvNumber id="lab.param.amp_phase" kind="DEMO" compact className="font-mono font-semibold">
                 {params.amplitude.toFixed(2)} · {params.phaseRad.toFixed(2)} rad
@@ -266,8 +266,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             </div>
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Resolusi Kuantisasi</span>
               <ProvNumber id="lab.param.bits" kind="DEMO" compact className="font-mono font-semibold">
                 {params.quantizationBits}-bit
@@ -284,8 +284,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Level Noise (σ)</span>
               <ProvNumber id="lab.param.noise" kind="DEMO" compact className="font-mono font-semibold">
                 {params.noiseStd.toFixed(2)}
@@ -302,8 +302,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Cutoff Filter</span>
               <ProvNumber id="lab.param.cutoff" kind="Parameter" compact className="font-mono font-semibold">
                 {params.cutoffHz} Hz
@@ -320,8 +320,8 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-[12px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <span className="text-[var(--text-secondary)]">Filter &amp; Orde</span>
               <ProvNumber id="lab.param.order" kind="Parameter" compact className="font-mono font-semibold">
                 {params.filterArchitecture} · Ord {params.filterOrder}
@@ -337,7 +337,7 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
                     filterOrder: e.target.value === 'FIR' ? 32 : 4,
                   })
                 }
-                className="sonora-select px-3 py-1 text-[12px]"
+                className="sonora-select shrink-0 px-3 py-1 text-[12px]"
               >
                 <option value="FIR">FIR</option>
                 <option value="IIR">IIR</option>
@@ -349,7 +349,7 @@ export const SignalLaboratory: React.FC<SignalLaboratoryProps> = ({
                 step={params.filterArchitecture === 'FIR' ? 2 : 1}
                 value={params.filterOrder}
                 onChange={(e) => onUpdateParams({ filterOrder: Number(e.target.value) })}
-                className="sonora-slider flex-1"
+                className="sonora-slider min-w-0 flex-1"
               />
             </div>
           </div>

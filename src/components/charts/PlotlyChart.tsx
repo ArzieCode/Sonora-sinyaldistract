@@ -54,14 +54,17 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     const borderColor = getCssVar('--border', isDark ? '#2C4A61' : '#EADFC8');
     const gridColor = isDark ? 'rgba(243, 235, 214, 0.10)' : 'rgba(31, 78, 107, 0.10)';
 
+    const isCompact = el.clientWidth > 0 && el.clientWidth < 460;
+
     const baseAxis = {
       showgrid: showGrid,
       gridcolor: gridColor,
       zerolinecolor: borderColor,
       linecolor: borderColor,
       mirror: false,
-      tickfont: { family: '"IBM Plex Mono", monospace', size: 11, color: textSecondary },
-      title: { font: { family: '"Nunito", sans-serif', size: 12, color: textSecondary } },
+      tickfont: { family: '"IBM Plex Mono", monospace', size: isCompact ? 10 : 11, color: textSecondary },
+      title: { font: { family: '"Nunito", sans-serif', size: isCompact ? 11 : 12, color: textSecondary } },
+      automargin: true,
     };
 
     const mergedLayout: Partial<Plotly.Layout> = {
@@ -70,11 +73,11 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
       font: {
         family: '"Nunito", sans-serif',
         color: textPrimary,
-        size: 12.5,
+        size: isCompact ? 11.5 : 12.5,
       },
       bargap: 0.36,
       bargroupgap: 0.18,
-      margin: { l: 56, r: 18, t: 28, b: 44 },
+      margin: isCompact ? { l: 44, r: 10, t: 24, b: 38 } : { l: 56, r: 18, t: 28, b: 44 },
       height,
       autosize: true,
       xaxis: { ...baseAxis, ...layout.xaxis },
@@ -83,9 +86,9 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
         orientation: 'h',
         yanchor: 'bottom',
         y: 1.02,
-        xanchor: 'right',
-        x: 1,
-        font: { family: '"Nunito", sans-serif', size: 11.5, color: textPrimary },
+        xanchor: isCompact ? 'left' : 'right',
+        x: isCompact ? 0 : 1,
+        font: { family: '"Nunito", sans-serif', size: isCompact ? 10.5 : 11.5, color: textPrimary },
         bgcolor: 'transparent',
         ...layout.legend,
       },
@@ -172,15 +175,15 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
   }, []);
 
   return (
-    <div className={`w-full overflow-hidden ${className}`}>
-      <div ref={containerRef} className="w-full overflow-hidden" />
+    <div className={`min-w-0 w-full overflow-hidden ${className}`}>
+      <div ref={containerRef} className="min-w-0 w-full overflow-hidden" />
       <div
         data-prov-ignore="true"
-        className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-secondary)]"
+        className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 font-mono text-[11.5px] leading-snug text-[var(--text-secondary)] sm:rounded-full sm:py-1.5"
       >
         {hoverInfo ? (
           <>
-            <span>
+            <span className="min-w-0 break-words">
               <strong className="text-[var(--heading)]">{hoverInfo.label}</strong> · X:{' '}
               <strong className="text-[var(--text-primary)]">{hoverInfo.xText}</strong> · Nilai:{' '}
               <strong className="text-[var(--accent-text)]">{hoverInfo.yText}</strong>

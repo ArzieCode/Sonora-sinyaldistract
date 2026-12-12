@@ -26,14 +26,14 @@ export const Documentation: React.FC = () => {
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-alt)] p-4">
-          <div className="text-[13.5px]">
+          <div className="min-w-0 flex-1 text-[13.5px]">
             <div className="font-semibold text-[var(--heading)]">
               Status Mesin Pemrosesan:{' '}
-              <span className="font-mono text-[var(--accent-text)]">
+              <span className="font-mono text-[var(--accent-text)] [overflow-wrap:anywhere]">
                 {health ? health.modeLabel : 'Frontend DSP Engine (Lokal Browser)'}
               </span>
             </div>
-            <div className="mt-0.5 font-mono text-[12px] text-[var(--text-secondary)]">
+            <div className="mt-0.5 font-mono text-[12px] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
               Endpoint: {health ? health.endpointUrl : 'Belum diuji · Gunakan VITE_SONORA_API_URL untuk FastAPI'}
             </div>
           </div>
@@ -60,12 +60,12 @@ export const Documentation: React.FC = () => {
         </p>
 
         <div className="mt-4 overflow-x-auto rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-3">
-          <table className="w-full border-collapse text-left text-[13.5px]">
+          <table className="w-full min-w-[640px] border-collapse text-left text-[13.5px]">
             <thead>
               <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
-                <th className="py-2 pr-3 font-bold">Metode &amp; Endpoint</th>
-                <th className="px-3 py-2 font-bold">Pustaka Backend Target</th>
-                <th className="pl-3 py-2 font-bold">Fungsi &amp; Status Saat Ini</th>
+                <th className="py-2 pr-3 font-bold whitespace-nowrap">Metode &amp; Endpoint</th>
+                <th className="px-3 py-2 font-bold whitespace-nowrap">Pustaka Backend Target</th>
+                <th className="pl-3 py-2 font-bold whitespace-nowrap">Fungsi &amp; Status Saat Ini</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--divider)]">

@@ -251,8 +251,8 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
       {/* 1. UPLOAD & FORMAT PANEL */}
       <section className="sonora-card sonora-accent-ocean p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-[20px] text-[var(--heading)]">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[18px] sm:text-[20px] text-[var(--heading)]">
               Unggah &amp; Konfigurasi Dataset EEG (Offline)
             </h2>
             <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
@@ -445,14 +445,18 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-5">
-              <div>
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="min-w-0">
                 <div className="text-[11px] text-[var(--text-secondary)]">Nama Dataset</div>
-                <div className="mt-0.5 truncate font-mono text-[12.5px] font-medium" data-prov-ignore="true">
+                <div
+                  className="mt-0.5 truncate font-mono text-[12.5px] font-medium"
+                  title={dataset.name}
+                  data-prov-ignore="true"
+                >
                   {dataset.name}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[11px] text-[var(--text-secondary)]">Frekuensi Cuplik</div>
                 <div className="mt-0.5 font-mono text-[13px] font-semibold">
                   <ProvNumber id="eeg.dataset.fs" kind={eegDataKind}>
@@ -460,7 +464,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   </ProvNumber>
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[11px] text-[var(--text-secondary)]">Jumlah Kanal</div>
                 <div className="mt-0.5 font-mono text-[13px] font-semibold">
                   <ProvNumber id="eeg.dataset.channels" kind={eegDataKind}>
@@ -468,7 +472,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   </ProvNumber>
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[11px] text-[var(--text-secondary)]">Durasi</div>
                 <div className="mt-0.5 font-mono text-[13px] font-semibold">
                   <ProvNumber id="eeg.dataset.duration" kind={eegCalcKind}>
@@ -476,7 +480,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   </ProvNumber>
                 </div>
               </div>
-              <div>
+              <div className="col-span-2 min-w-0 sm:col-span-1">
                 <div className="text-[11px] text-[var(--text-secondary)]">Status</div>
                 <div className="mt-0.5 text-[12.5px] font-medium text-[var(--success)]">
                   {dataset.preprocessingStatus} · Offline
@@ -491,8 +495,8 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
       {dataset && (
         <section className="sonora-card-alt sonora-accent-coral p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b sonora-divider pb-3">
-            <div>
-              <h2 className="text-[19px] text-[var(--heading)]">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[18px] sm:text-[19px] text-[var(--heading)]">
                 Pemilihan Kanal &amp; Filtering Band-Pass EEG
               </h2>
               <p className="text-[13.5px] text-[var(--text-secondary)]">
@@ -502,16 +506,16 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             <button
               type="button"
               onClick={handleRunAnalysis}
-              className="sonora-pill-ocean inline-flex items-center gap-2 px-4 py-2 text-[13px]"
+              className="sonora-pill-ocean inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-[13px] sm:w-auto"
             >
-              <Play className="h-3.5 w-3.5" />
+              <Play className="h-3.5 w-3.5 shrink-0" />
               Jalankan Analisis EEG
             </button>
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <div className="mb-1.5 flex items-center justify-between text-[12px]">
+            <div className="min-w-0 lg:col-span-5">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
                 <span className="font-medium text-[var(--text-secondary)]">Kanal Aktif</span>
                 <div className="flex items-center gap-2">
                   <span className="text-[var(--text-secondary)]">Fokus:</span>
@@ -559,8 +563,8 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7">
-              <div>
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 lg:col-span-7">
+              <div className="min-w-0">
                 <label className="mb-1 block text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Arsitektur
                 </label>
@@ -578,8 +582,8 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   <option value="FIR">FIR Windowed-Sinc</option>
                 </select>
               </div>
-              <div>
-                <label className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[var(--text-secondary)]">
+              <div className="min-w-0">
+                <label className="mb-1 flex flex-wrap items-center justify-between gap-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   <span>Jenis Filter</span>
                   <ProvNumber id="param.eeg.notch_hz" kind="Parameter" compact>
                     Notch 50 Hz
@@ -599,10 +603,10 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   <option value="bandstop">Notch (50/60 Hz)</option>
                 </select>
               </div>
-              <div>
-                <label className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+              <div className="min-w-0">
+                <label className="mb-1 flex flex-wrap items-center justify-between gap-1 text-[11.5px] text-[var(--text-secondary)]">
                   <span>Cutoff f₁–f₂</span>
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex flex-wrap items-center gap-1">
                     <ProvNumber id="eeg.filter.cutoff_low" kind="Parameter" compact>
                       {filterConfig.cutoffHz}
                     </ProvNumber>
@@ -611,7 +615,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     </ProvNumber>
                   </span>
                 </label>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <input
                     type="number"
                     min={0.5}
@@ -621,7 +625,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     onChange={(e) =>
                       onUpdateFilterConfig({ cutoffHz: Number(e.target.value) || 1 })
                     }
-                    className="w-16 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
+                    className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
                   />
                   <input
                     type="number"
@@ -632,12 +636,12 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     onChange={(e) =>
                       onUpdateFilterConfig({ cutoffHighHz: Number(e.target.value) || 40 })
                     }
-                    className="w-16 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
+                    className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
                   />
                 </div>
               </div>
-              <div>
-                <label className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+              <div className="min-w-0">
+                <label className="mb-1 flex flex-wrap items-center justify-between gap-1 text-[11.5px] text-[var(--text-secondary)]">
                   <span>Orde</span>
                   <ProvNumber id="eeg.filter.order" kind="Parameter" compact>
                     {filterConfig.order}
@@ -741,14 +745,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             </div>
 
             {/* FFT & Welch PSD */}
-            <div className="sonora-card sonora-accent-ocean p-5">
+            <div className="sonora-card sonora-accent-ocean p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[16.5px] text-[var(--heading)]">
+                <h3 className="min-w-0 flex-1 text-[16px] sm:text-[16.5px] text-[var(--heading)]">
                   <span data-prov-ignore="true">Gambar 2. </span>
                   {processedFocus ? 'Power Spectral Density (Welch PSD) · ' : 'Spektrum FFT · '}
                   <span data-prov-ignore="true">{activeFocus}</span>
                 </h3>
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex flex-wrap items-center gap-1">
                   <ProvNumber id="param.eeg.welch_nperseg" kind="Parameter" compact>
                     n={dataset.samplingRateHz >= 256 ? 512 : 256}
                   </ProvNumber>
@@ -878,14 +882,14 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
 
               {processedFocus ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-[13px]">
+                  <table className="w-full min-w-[540px] border-collapse text-left text-[13px]">
                     <thead>
                       <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
-                        <th className="py-2 font-bold">Pita</th>
-                        <th className="py-2 font-bold">Rentang</th>
-                        <th className="py-2 text-right font-bold">Sebelum (µV²)</th>
-                        <th className="py-2 text-right font-bold">Sesudah (µV²)</th>
-                        <th className="py-2 text-right font-bold">Relatif (%)</th>
+                        <th className="py-2 pr-3 font-bold whitespace-nowrap">Pita</th>
+                        <th className="px-2 py-2 font-bold whitespace-nowrap">Rentang</th>
+                        <th className="px-2 py-2 text-right font-bold whitespace-nowrap">Sebelum (µV²)</th>
+                        <th className="px-2 py-2 text-right font-bold whitespace-nowrap">Sesudah (µV²)</th>
+                        <th className="py-2 pl-2 text-right font-bold whitespace-nowrap">Relatif (%)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--divider)] font-mono tabular-nums">
@@ -980,7 +984,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   </table>
                 </div>
               ) : (
-                <div className="flex h-[200px] items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-alt)] text-[13.5px] text-[var(--text-secondary)]">
+                <div className="flex h-[180px] items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-alt)] px-4 text-center text-[13.5px] text-[var(--text-secondary)] sm:h-[200px]">
                   Klik &ldquo;Jalankan Analisis EEG&rdquo; untuk menghitung daya pita Delta–Gamma.
                 </div>
               )}

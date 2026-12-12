@@ -445,7 +445,7 @@ function SonoraWorkbench() {
   const meta = PAGE_META[activePage];
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen w-full overflow-x-clip bg-[var(--bg)] text-[var(--text-primary)]">
       <Sidebar
         activePage={activePage}
         onSelectPage={setActivePage}
@@ -467,7 +467,7 @@ function SonoraWorkbench() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1380px] flex-1 space-y-6 px-3.5 py-5 sm:p-6">
+        <main className="mx-auto w-full min-w-0 max-w-[1380px] flex-1 space-y-6 px-3.5 py-4 sm:p-6">
           <AuditBanner activePage={activePage} />
 
           {activePage === 'overview' && (

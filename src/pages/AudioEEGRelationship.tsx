@@ -196,7 +196,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
         {/* A. AUDIO STIMULUS */}
         <div className="sonora-card sonora-accent-ocean p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b sonora-divider pb-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-[18px] text-[var(--heading)]">
                 A. Stimulus Audio
               </h2>
@@ -267,9 +267,9 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]">
-            <span className="text-[var(--text-secondary)]">
+            <span className="min-w-0 text-[var(--text-secondary)]">
               Audio aktif:{' '}
-              <strong data-prov-ignore="true" className="font-mono text-[var(--text-primary)]">
+              <strong data-prov-ignore="true" className="font-mono text-[var(--text-primary)] [overflow-wrap:anywhere]">
                 {selectedAudio ? selectedAudio.name : 'Belum tersedia'}
               </strong>
             </span>
@@ -304,7 +304,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
         {/* B. EEG RECORDING */}
         <div className="sonora-card-alt sonora-accent-coral p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b sonora-divider pb-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-[18px] text-[var(--heading)]">
                 B. Rekaman EEG
               </h2>
@@ -315,9 +315,9 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             <button
               type="button"
               onClick={handleRunRelationship}
-              className="sonora-pill-coral inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
+              className="sonora-pill-coral inline-flex w-full items-center justify-center gap-1.5 px-4 py-2 text-[13px] sm:w-auto"
             >
-              <Play className="h-3.5 w-3.5" />
+              <Play className="h-3.5 w-3.5 shrink-0" />
               Analisis Relasi
             </button>
           </div>
@@ -466,8 +466,8 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             <div className="sonora-card p-4">
               <div className="text-[12px] font-bold text-[var(--text-secondary)]">Korelasi Silang Puncak</div>
               <div className="mt-1.5">
-                <span className="sonora-big-num sonora-num-underline-ocean text-[24px]">
-                  r ={' '}
+                <span className="sonora-big-num sonora-num-underline-ocean inline-flex items-baseline gap-1 whitespace-nowrap text-[21px] sm:text-[24px]">
+                  <span>r =</span>
                   <ProvNumber id="rel.metric.peak_corr" kind={relKind}>
                     {relationshipResult.peakCorrelation.toFixed(3)}
                   </ProvNumber>
@@ -490,7 +490,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 )
               </div>
               <div className="mt-1.5">
-                <span className="sonora-big-num sonora-num-underline-coral text-[24px]">
+                <span className="sonora-big-num sonora-num-underline-coral inline-flex items-baseline whitespace-nowrap text-[21px] sm:text-[24px]">
                   <ProvNumber id="rel.metric.coherence" kind={relKind}>
                     {relationshipResult.meanCoherenceLowBand.toFixed(3)}
                   </ProvNumber>
@@ -504,8 +504,8 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             <div className="sonora-card p-4">
               <div className="text-[12px] font-bold text-[var(--text-secondary)]">Skor Prediksi TRF</div>
               <div className="mt-1.5">
-                <span className="sonora-big-num sonora-num-underline-warm text-[24px]">
-                  r ={' '}
+                <span className="sonora-big-num sonora-num-underline-warm inline-flex items-baseline gap-1 whitespace-nowrap text-[21px] sm:text-[24px]">
+                  <span>r =</span>
                   <ProvNumber id="rel.metric.trf_r" kind={relKind}>
                     {relationshipResult.predictionScoreR.toFixed(3)}
                   </ProvNumber>
@@ -523,8 +523,8 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             <div className="sonora-card-alt p-4">
               <div className="text-[12px] font-bold text-[var(--text-secondary)]">Uji Permutasi Sirkular</div>
               <div className="mt-1.5">
-                <span className="sonora-big-num sonora-num-underline-ocean text-[24px]">
-                  p ={' '}
+                <span className="sonora-big-num sonora-num-underline-ocean inline-flex items-baseline gap-1 whitespace-nowrap text-[21px] sm:text-[24px]">
+                  <span>p =</span>
                   <ProvNumber id="rel.metric.perm_p" kind={relKind}>
                     {relationshipResult.permutationPValue.toFixed(3)}
                   </ProvNumber>
