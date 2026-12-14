@@ -60,8 +60,8 @@ function SonoraWorkbench() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
-  // Audio state
-  const [scenario, setScenario] = useState<DataScenario>('A');
+  // Audio state — starts ready for real user upload/microphone (optional demo available on demand)
+  const [scenario, setScenario] = useState<DataScenario>('B');
   const [syntheticNoiseKind, setSyntheticNoiseKind] = useState<SyntheticNoiseKind>('white');
   const [syntheticSnrDb, setSyntheticSnrDb] = useState<number>(10);
   const [noiseSegmentSec, setNoiseSegmentSec] = useState<number>(2.0);
@@ -71,7 +71,7 @@ function SonoraWorkbench() {
   const [isLiveMicSource, setIsLiveMicSource] = useState<boolean>(false);
 
   const [activeAudioMethod, setActiveAudioMethod] = useState<'fir' | 'iir' | 'spectral'>('fir');
-  const [blockSize] = useState<number>(1024);
+  const [blockSize, setBlockSize] = useState<number>(1024);
 
   const [firConfig, setFirConfig] = useState<FilterConfig>({
     architecture: 'FIR',
@@ -105,7 +105,8 @@ function SonoraWorkbench() {
 
   const [audioResults, setAudioResults] = useState<MethodComparisonResult[]>([]);
   const [isRunningComparison, setIsRunningComparison] = useState<boolean>(false);
-  const [statusText, setStatusText] = useState<string>('Siap · DEMO DATA Skenario A dimuat');
+  const [statusText, setStatusText] = useState<string>('Siap · Unggah Audio / Rekam Mikrofon & Muat EEG');
+  const prevOutUrlsRef = useRef<string[]>([]);
 
   // Microphone recording state
   const [isRecording, setIsRecording] = useState<boolean>(false);
@@ -154,14 +155,6 @@ function SonoraWorkbench() {
     filterOrder: 32,
     subtractionAlpha: 1.5,
   });
-
-  // Initialize deterministic Scenario A demo signal on mount
-  useEffect(() => {
-    const initial = buildScenarioAPair('white', 10);
-    setNoisyAudio(initial.noisy);
-    setReferenceAudio(initial.cleanReference);
-    setCleanBaseAudio(initial.cleanReference);
-  }, []);
 
   const globalAudioExtMetrics = useMemo(
     () => (noisyAudio ? computeAudioExtendedMetrics(noisyAudio.samples, noisyAudio.sampleRate) : null),
@@ -225,21 +218,98 @@ function SonoraWorkbench() {
     registerRecords,
   ]);
 
-  const syncSampleRateConfigs = useCallback((fs: number) => {
+  const syncAudioConfigsToSignal = useCallback((audio: AudioSignalData) => {
+    const fs = audio.sampleRate;
     const nyq = Math.floor(fs / 2);
-    setFirConfig((prev) => ({
-      ...prev,
-      sampleRate: fs,
-      cutoffHz: Math.min(prev.cutoffHz, Math.floor(nyq * 0.85)),
-      cutoffHighHz: Math.min(prev.cutoffHighHz, Math.floor(nyq * 0.92)),
-    }));
-    setIirConfig((prev) => ({
-      ...prev,
-      sampleRate: fs,
-      cutoffHz: Math.min(prev.cutoffHz, Math.floor(nyq * 0.85)),
-      cutoffHighHz: Math.min(prev.cutoffHighHz, Math.floor(nyq * 0.92)),
-    }));
+    setFirConfig((prev) => {
+      const c1 = Math.max(20, Math.min(prev.cutoffHz, Math.floor(nyq * 0.82)));
+      const c2 = Math.max(c1 + 20, Math.min(prev.cutoffHighHz, Math.floor(nyq * 0.92)));
+      return { ...prev, sampleRate: fs, cutoffHz: c1, cutoffHighHz: c2 };
+    });
+    setIirConfig((prev) => {
+      const c1 = Math.max(20, Math.min(prev.cutoffHz, Math.floor(nyq * 0.82)));
+      const c2 = Math.max(c1 + 20, Math.min(prev.cutoffHighHz, Math.floor(nyq * 0.92)));
+      return { ...prev, sampleRate: fs, cutoffHz: c1, cutoffHighHz: c2 };
+    });
+    setNoiseSegmentSec((prev) => {
+      const maxSeg = Math.max(0.2, Number((audio.durationSec * 0.65).toFixed(1)));
+      return Math.min(prev, maxSeg);
+    });
+    setSpectralConfig((prev) => {
+      const maxFrame =
+        audio.samples.length >= 2048
+          ? 2048
+          : audio.samples.length >= 1024
+            ? 1024
+            : audio.samples.length >= 512
+              ? 512
+              : 256;
+      const frameSize = (prev.frameSize > maxFrame ? maxFrame : prev.frameSize) as SpectralSubtractionConfig['frameSize'];
+      return { ...prev, frameSize };
+    });
   }, []);
+
+  // Reactive live recomputation across all 3 methods whenever audio or filter parameters change (like Signal Laboratory)
+  useEffect(() => {
+    if (!noisyAudio || isRecording) {
+      setAudioResults([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsRunningComparison(true);
+      try {
+        const { results } = await processAudioNoiseReduction({
+          noisyAudio,
+          referenceAudio,
+          scenario,
+          noiseSegmentSec,
+          isLiveMicSource,
+          blockSize,
+          firConfig,
+          iirConfig,
+          spectralConfig,
+        });
+        if (cancelled) {
+          results.forEach((r) => URL.revokeObjectURL(r.outputAudio.blobUrl));
+          return;
+        }
+        prevOutUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+        prevOutUrlsRef.current = results.map((r) => r.outputAudio.blobUrl);
+        setAudioResults(results);
+      } catch (err) {
+        if (!cancelled) {
+          setStatusText(err instanceof Error ? err.message : 'Galat saat memproses audio.');
+        }
+      } finally {
+        if (!cancelled) setIsRunningComparison(false);
+      }
+    }, 160);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    noisyAudio,
+    referenceAudio,
+    scenario,
+    noiseSegmentSec,
+    isLiveMicSource,
+    blockSize,
+    firConfig,
+    iirConfig,
+    spectralConfig,
+    isRecording,
+  ]);
+
+  // Clear relationship result if audio or EEG changes so stale results never remain
+  useEffect(() => {
+    if (!noisyAudio || !eegDataset) {
+      setRelationshipResult(null);
+    }
+  }, [noisyAudio, eegDataset]);
 
   const handleStartRecording = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -339,12 +409,10 @@ function SonoraWorkbench() {
 
     setNoisyAudio(recorded);
     setIsLiveMicSource(true);
-    if (scenario === 'A') {
-      setScenario('B');
-      setReferenceAudio(null);
-    }
-    syncSampleRateConfigs(fs);
-    setStatusText(`Rekaman mikrofon siap (${recorded.durationSec.toFixed(2)}s, ${fs} Hz).`);
+    setScenario('B');
+    setReferenceAudio(null);
+    syncAudioConfigsToSignal(recorded);
+    setStatusText(`Rekaman mikrofon aktif (${recorded.durationSec.toFixed(2)}s, ${fs} Hz).`);
   };
 
   const handleUploadNoisy = async (file: File) => {
@@ -352,13 +420,16 @@ function SonoraWorkbench() {
       const { audio } = await uploadAudioAsset(file);
       setNoisyAudio(audio);
       setIsLiveMicSource(false);
-      setAudioResults([]);
-      syncSampleRateConfigs(audio.sampleRate);
+      syncAudioConfigsToSignal(audio);
       if (scenario === 'A') {
+        // Real uploaded audio defaults to Scenario B unless user explicitly chooses Scenario A synthetic noise injection or Scenario C pair
+        setScenario('B');
         setCleanBaseAudio(audio);
-        setReferenceAudio(audio);
+        setReferenceAudio(null);
+      } else if (scenario === 'B') {
+        setReferenceAudio(null);
       }
-      setStatusText(`Audio dimuat: ${audio.name} (${audio.sampleRate} Hz)`);
+      setStatusText(`Audio dimuat: ${audio.name} (${audio.sampleRate} Hz, ${audio.durationSec.toFixed(2)} s)`);
     } catch (err) {
       setStatusText(err instanceof Error ? err.message : 'Gagal membaca berkas audio.');
     }
@@ -368,7 +439,10 @@ function SonoraWorkbench() {
     try {
       const { audio } = await uploadAudioAsset(file);
       setReferenceAudio(audio);
-      setAudioResults([]);
+      setCleanBaseAudio(audio);
+      if (scenario === 'B') {
+        setScenario('C');
+      }
       setStatusText(`Referensi bersih dimuat: ${audio.name}`);
     } catch (err) {
       setStatusText(err instanceof Error ? err.message : 'Gagal membaca referensi bersih.');
@@ -377,19 +451,28 @@ function SonoraWorkbench() {
 
   const handleSelectScenario = (next: DataScenario) => {
     setScenario(next);
-    setAudioResults([]);
     if (next === 'A') {
-      const pair = buildScenarioAPair(syntheticNoiseKind, syntheticSnrDb, cleanBaseAudio);
+      const base = noisyAudio && !noisyAudio.isDemoData ? noisyAudio : cleanBaseAudio;
+      const pair = buildScenarioAPair(syntheticNoiseKind, syntheticSnrDb, base);
       setNoisyAudio(pair.noisy);
       setReferenceAudio(pair.cleanReference);
       setIsLiveMicSource(false);
-      syncSampleRateConfigs(pair.noisy.sampleRate);
-      setStatusText(`Skenario A (DEMO DATA · ${syntheticNoiseKind}, ${syntheticSnrDb} dB)`);
+      syncAudioConfigsToSignal(pair.noisy);
+      setStatusText(
+        base
+          ? `Skenario A: ${base.name} + ${syntheticNoiseKind} (${syntheticSnrDb} dB)`
+          : `Skenario A (DEMO DATA · ${syntheticNoiseKind}, ${syntheticSnrDb} dB)`
+      );
     } else if (next === 'B') {
-      if (noisyAudio?.isDemoData) {
+      if (!noisyAudio) {
+        setReferenceAudio(null);
+        setStatusText('Skenario B siap · Unggah audio atau rekam mikrofon');
+        return;
+      }
+      if (noisyAudio.isDemoData) {
         const sampleB = buildScenarioBDemoSignal(noiseSegmentSec);
         setNoisyAudio(sampleB);
-        syncSampleRateConfigs(sampleB.sampleRate);
+        syncAudioConfigsToSignal(sampleB);
       }
       setReferenceAudio(null);
       setStatusText('Skenario B aktif (tanpa referensi bersih)');
@@ -399,17 +482,41 @@ function SonoraWorkbench() {
   };
 
   const handleApplyScenarioA = () => {
-    const pair = buildScenarioAPair(syntheticNoiseKind, syntheticSnrDb, cleanBaseAudio);
+    const base = noisyAudio && !noisyAudio.isDemoData ? noisyAudio : cleanBaseAudio;
+    const pair = buildScenarioAPair(syntheticNoiseKind, syntheticSnrDb, base);
+    setScenario('A');
     setNoisyAudio(pair.noisy);
     setReferenceAudio(pair.cleanReference);
     setIsLiveMicSource(false);
-    setAudioResults([]);
-    syncSampleRateConfigs(pair.noisy.sampleRate);
+    syncAudioConfigsToSignal(pair.noisy);
     if (syntheticNoiseKind === 'hum50') {
       setIirConfig((prev) => ({ ...prev, type: 'bandstop', cutoffHz: 45, cutoffHighHz: 65 }));
       setFirConfig((prev) => ({ ...prev, type: 'highpass', cutoffHz: 100 }));
     }
     setStatusText(`Sinyal uji Skenario A diterapkan (${syntheticNoiseKind}, ${syntheticSnrDb} dB).`);
+  };
+
+  const handleLoadDemoAudio = () => {
+    const pair = buildScenarioAPair(syntheticNoiseKind, syntheticSnrDb, null);
+    setScenario('A');
+    setCleanBaseAudio(pair.cleanReference);
+    setNoisyAudio(pair.noisy);
+    setReferenceAudio(pair.cleanReference);
+    setIsLiveMicSource(false);
+    syncAudioConfigsToSignal(pair.noisy);
+    setStatusText(`Contoh DEMO DATA Skenario A dimuat (${syntheticNoiseKind}, ${syntheticSnrDb} dB).`);
+  };
+
+  const handleClearAudio = () => {
+    prevOutUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+    prevOutUrlsRef.current = [];
+    setNoisyAudio(null);
+    setReferenceAudio(null);
+    setCleanBaseAudio(null);
+    setAudioResults([]);
+    setIsLiveMicSource(false);
+    setScenario('B');
+    setStatusText('Input audio dibersihkan · Siap unggah berkas baru');
   };
 
   const handleRunAudioProcessing = async () => {
@@ -431,6 +538,8 @@ function SonoraWorkbench() {
             iirConfig,
             spectralConfig,
           });
+          prevOutUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+          prevOutUrlsRef.current = results.map((r) => r.outputAudio.blobUrl);
           setAudioResults(results);
           setStatusText(`Selesai memproses ${noisyAudio.name} (3 metode).`);
         } catch (err) {
@@ -441,6 +550,24 @@ function SonoraWorkbench() {
       }, 15);
     });
   };
+
+  const handleDatasetLoaded = useCallback((ds: EegDataset) => {
+    const nyq = ds.samplingRateHz / 2;
+    setEegDataset(ds);
+    setEegOutput(null);
+    setEegFocusChannel(ds.channelNames[0] ?? '');
+    setEegFilterConfig((prev) => {
+      const c1 = Math.max(0.5, Math.min(prev.cutoffHz, Math.max(1, nyq * 0.4)));
+      const c2 = Math.max(c1 + 1, Math.min(prev.cutoffHighHz, Math.max(c1 + 2, nyq - 1)));
+      return {
+        ...prev,
+        sampleRate: ds.samplingRateHz,
+        cutoffHz: Number(c1.toFixed(1)),
+        cutoffHighHz: Number(c2.toFixed(1)),
+      };
+    });
+    setStatusText(`Dataset EEG dimuat: ${ds.name} (${ds.samplingRateHz} Hz, ${ds.channelNames.length} kanal)`);
+  }, []);
 
   const meta = PAGE_META[activePage];
 
@@ -475,8 +602,12 @@ function SonoraWorkbench() {
               noisyAudio={noisyAudio}
               eegDataset={eegDataset}
               audioResults={audioResults}
+              relationshipResult={relationshipResult}
               appMode={appMode}
               isLiveMicSource={isLiveMicSource}
+              onUploadNoisy={handleUploadNoisy}
+              onLoadDemoAudio={handleLoadDemoAudio}
+              onLoadEegDataset={handleDatasetLoaded}
               onNavigate={setActivePage}
             />
           )}
@@ -492,6 +623,7 @@ function SonoraWorkbench() {
               syntheticNoiseKind={syntheticNoiseKind}
               syntheticSnrDb={syntheticSnrDb}
               noiseSegmentSec={noiseSegmentSec}
+              blockSize={blockSize}
               isRecording={isRecording}
               recordingDurationSec={recordingDurationSec}
               micLevelDb={micLevelDb}
@@ -505,11 +637,14 @@ function SonoraWorkbench() {
               onStopRecording={handleStopRecording}
               onUploadNoisy={handleUploadNoisy}
               onUploadReference={handleUploadReference}
+              onLoadDemoAudio={handleLoadDemoAudio}
+              onClearAudio={handleClearAudio}
               onSelectScenario={handleSelectScenario}
               onChangeSyntheticNoise={setSyntheticNoiseKind}
               onChangeSyntheticSnr={setSyntheticSnrDb}
               onApplyScenarioA={handleApplyScenarioA}
               onChangeNoiseSegmentSec={setNoiseSegmentSec}
+              onChangeBlockSize={setBlockSize}
               onUpdateFir={(patch) => setFirConfig((prev) => ({ ...prev, ...patch }))}
               onUpdateIir={(patch) => setIirConfig((prev) => ({ ...prev, ...patch }))}
               onUpdateSpectral={(patch) => setSpectralConfig((prev) => ({ ...prev, ...patch }))}
@@ -528,15 +663,9 @@ function SonoraWorkbench() {
               onUpdateFilterConfig={(patch) =>
                 setEegFilterConfig((prev) => ({ ...prev, ...patch }))
               }
-              onLoadDataset={(ds) => {
-                setEegDataset(ds);
-                setEegOutput(null);
-                setEegFocusChannel(ds.channelNames[0] ?? '');
-                setStatusText(`Dataset EEG dimuat: ${ds.name} (${ds.samplingRateHz} Hz)`);
-              }}
+              onLoadDataset={handleDatasetLoaded}
               onProcessedOutput={(out) => {
                 setEegOutput(out);
-                setStatusText(`Analisis EEG offline selesai (${out.evaluationRows.length} kanal).`);
               }}
             />
           )}
@@ -548,11 +677,11 @@ function SonoraWorkbench() {
               eegDataset={eegDataset}
               relationshipResult={relationshipResult}
               isDark={isDark}
+              onLoadEegDataset={handleDatasetLoaded}
+              onUploadAudioFallback={handleUploadNoisy}
+              onNavigateToEeg={() => setActivePage('eeg')}
               onResultComputed={(res) => {
                 setRelationshipResult(res);
-                setStatusText(
-                  `Relasi Audio–EEG dihitung (r puncak = ${res.peakCorrelation.toFixed(3)}, lag ${res.peakLagMs.toFixed(1)} ms).`
-                );
               }}
             />
           )}
@@ -560,8 +689,12 @@ function SonoraWorkbench() {
           {activePage === 'lab' && (
             <SignalLaboratory
               params={labParams}
+              noisyAudio={noisyAudio}
+              eegDataset={eegDataset}
+              eegFocusChannel={eegFocusChannel}
               isDark={isDark}
               onUpdateParams={(patch) => setLabParams((prev) => ({ ...prev, ...patch }))}
+              onNavigate={setActivePage}
             />
           )}
 
@@ -574,6 +707,7 @@ function SonoraWorkbench() {
               results={audioResults}
               isRunning={isRunningComparison}
               isDark={isDark}
+              onChangeBlockSize={setBlockSize}
               onRunComparison={handleRunAudioProcessing}
             />
           )}

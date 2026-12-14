@@ -16,6 +16,7 @@ interface PerformanceEvaluationProps {
   results: MethodComparisonResult[];
   isRunning: boolean;
   isDark: boolean;
+  onChangeBlockSize: (size: number) => void;
   onRunComparison: () => void;
 }
 
@@ -27,6 +28,7 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
   results,
   isRunning,
   isDark,
+  onChangeBlockSize,
   onRunComparison,
 }) => {
   const hasValidCleanRef = scenario !== 'B' && Boolean(referenceAudio);
@@ -86,6 +88,21 @@ export const PerformanceEvaluation: React.FC<PerformanceEvaluationProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-3 py-1 text-[12px]">
+              <span className="font-semibold text-[var(--text-secondary)]">Blok:</span>
+              <select
+                data-prov="param.audio.block_size"
+                value={blockSize}
+                onChange={(e) => onChangeBlockSize(Number(e.target.value))}
+                className="bg-transparent font-mono font-bold text-[var(--heading)] outline-none"
+              >
+                <option value={256}>256</option>
+                <option value={512}>512</option>
+                <option value={1024}>1024</option>
+                <option value={2048}>2048</option>
+              </select>
+            </div>
+
             <button
               type="button"
               disabled={!noisyAudio || isRunning}

@@ -96,8 +96,8 @@ function designFirKernel(
   const win = getWindowCoefficients(N, windowType);
 
   const nyquist = sampleRate / 2;
-  const fc1 = Math.max(1, Math.min(cutoffHz, nyquist * 0.96));
-  const fc2 = Math.max(fc1 + 10, Math.min(cutoffHighHz, nyquist * 0.98));
+  const fc1 = Math.max(0.1, Math.min(cutoffHz, nyquist * 0.96));
+  const fc2 = Math.max(fc1 + 0.5, Math.min(cutoffHighHz, nyquist * 0.98));
 
   const fn1 = fc1 / sampleRate;
   const fn2 = fc2 / sampleRate;
@@ -241,8 +241,8 @@ function designButterworthIir(
 ): IirButterworthData {
   const N = Math.max(1, Math.min(10, Math.round(order)));
   const nyquist = sampleRate / 2;
-  const fc1 = Math.max(1, Math.min(cutoffHz, nyquist * 0.96));
-  const fc2 = Math.max(fc1 + 10, Math.min(cutoffHighHz, nyquist * 0.98));
+  const fc1 = Math.max(0.1, Math.min(cutoffHz, nyquist * 0.96));
+  const fc2 = Math.max(fc1 + 0.5, Math.min(cutoffHighHz, nyquist * 0.98));
 
   // Analog prototype Butterworth poles (unit circle in left half-plane)
   const protoPoles: ComplexNumber[] = [];
@@ -370,7 +370,7 @@ function buildDifferenceEquation(b: number[], a: number[]): string {
 }
 
 export function designDigitalFilter(config: FilterConfig): FilterDesignResult {
-  const fs = Math.max(100, config.sampleRate);
+  const fs = Math.max(16, config.sampleRate);
   let b: number[] = [];
   let a: number[] = [1];
   let zeros: ComplexNumber[] = [];
@@ -481,7 +481,11 @@ function applyFirCausal(input: Float32Array, b: number[]): Float32Array {
   return out;
 }
 
-function applyBiquadsCausal(input: Float32Array, sections: BiquadSection[]): Float32Array {
+function applyBiquadsCausal(
+  input: Float32Array,
+  sections: BiquadSection[],
+  clampUnit = true
+): Float32Array {
   let buf = new Float64Array(input.length);
   for (let i = 0; i < input.length; i++) buf[i] = input[i];
 
@@ -502,7 +506,13 @@ function applyBiquadsCausal(input: Float32Array, sections: BiquadSection[]): Flo
   const out = new Float32Array(buf.length);
   for (let i = 0; i < buf.length; i++) {
     const val = buf[i];
-    out[i] = Number.isFinite(val) ? Math.max(-1.0, Math.min(1.0, val)) : 0;
+    if (!Number.isFinite(val)) {
+      out[i] = 0;
+    } else if (clampUnit) {
+      out[i] = Math.max(-1.0, Math.min(1.0, val));
+    } else {
+      out[i] = val;
+    }
   }
   return out;
 }
@@ -516,9 +526,13 @@ function reverseFloat32(arr: Float32Array): Float32Array {
 }
 
 /**
- * Applies the configured FIR or IIR filter to a Float32Array audio channel.
+ * Applies the configured FIR or IIR filter to a Float32Array signal channel.
  */
-export function filterAudioChannel(input: Float32Array, config: FilterConfig): Float32Array {
+export function filterAudioChannel(
+  input: Float32Array,
+  config: FilterConfig,
+  options?: { unclamped?: boolean }
+): Float32Array {
   if (config.architecture === 'FIR') {
     const b = designFirKernel(
       config.type,
@@ -541,6 +555,7 @@ export function filterAudioChannel(input: Float32Array, config: FilterConfig): F
     return applyFirCausal(input, b);
   }
 
+  const clampUnit = !options?.unclamped;
   const iir = designButterworthIir(
     config.type,
     config.cutoffHz,
@@ -549,10 +564,10 @@ export function filterAudioChannel(input: Float32Array, config: FilterConfig): F
     config.sampleRate
   );
   if (config.zeroPhase) {
-    const forward = applyBiquadsCausal(input, iir.biquads);
+    const forward = applyBiquadsCausal(input, iir.biquads, clampUnit);
     const reversed = reverseFloat32(forward);
-    const backward = applyBiquadsCausal(reversed, iir.biquads);
+    const backward = applyBiquadsCausal(reversed, iir.biquads, clampUnit);
     return reverseFloat32(backward);
   }
-  return applyBiquadsCausal(input, iir.biquads);
+  return applyBiquadsCausal(input, iir.biquads, clampUnit);
 }

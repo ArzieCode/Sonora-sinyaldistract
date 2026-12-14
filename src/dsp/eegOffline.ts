@@ -461,10 +461,12 @@ export function runOfflineEegFiltering(
     const rawSlice = fullVec.slice(startIdx, endIdx);
 
     const t0 = performance.now();
-    const filteredSlice = filterAudioChannel(rawSlice, effectiveCfg);
+    const filteredSlice = filterAudioChannel(rawSlice, effectiveCfg, { unclamped: true });
     const processingTimeMs = performance.now() - t0;
 
-    const fftSize = fs >= 256 ? 512 : 256;
+    const targetFft = fs >= 256 ? 512 : 256;
+    const maxPow2 = Math.pow(2, Math.floor(Math.log2(Math.max(32, rawSlice.length))));
+    const fftSize = Math.max(64, Math.min(targetFft, maxPow2));
     const psdBefore = computeWelchPsd(rawSlice, fs, fftSize);
     const psdAfter = computeWelchPsd(filteredSlice, fs, fftSize);
 

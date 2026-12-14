@@ -52,12 +52,28 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
   const [csvSelectedCols, setCsvSelectedCols] = useState<string[]>([]);
   const [csvManualFs, setCsvManualFs] = useState<number>(256);
 
-  // Analysis window & channel selection
+  // Analysis window, channel selection & live view controls
   const [selectedChannels, setSelectedChannels] = useState<string[]>(
     dataset ? dataset.channelNames.slice(0, 4) : []
   );
   const [startSec, setStartSec] = useState(0);
-  const [endSec, setEndSec] = useState(dataset ? Math.min(8, dataset.durationSec) : 8);
+  const [endSec, setEndSec] = useState(dataset ? Math.min(10, dataset.durationSec) : 8);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [waveformViewMode, setWaveformViewMode] = useState<'focus' | 'multichannel'>('focus');
+  const [showFullFreq, setShowFullFreq] = useState(false);
+
+  // Sync window and initial active channels whenever a new dataset is loaded
+  useEffect(() => {
+    if (!dataset) {
+      setSelectedChannels([]);
+      setStartSec(0);
+      setEndSec(8);
+      return;
+    }
+    setSelectedChannels(dataset.channelNames.slice(0, 4));
+    setStartSec(0);
+    setEndSec(Number(Math.min(10, dataset.durationSec).toFixed(1)));
+  }, [dataset?.id, dataset?.durationSec]);
 
   const handleFileSelected = async (file: File) => {
     setErrorMsg(null);
@@ -149,10 +165,38 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
     return activeChannels.includes(focusChannel) ? focusChannel : activeChannels[0];
   }, [dataset, activeChannels, focusChannel]);
 
+  const nyquist = dataset ? Math.floor(dataset.samplingRateHz / 2) : 128;
+  const maxFreqHz = showFullFreq ? nyquist : Math.min(60, nyquist);
+
+  // Reactive live recomputation whenever dataset, activeChannels, window, or filterConfig changes
+  useEffect(() => {
+    if (!dataset || activeChannels.length === 0) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsAnalyzing(true);
+      try {
+        const out = await analyzeEegDataset(dataset, activeChannels, startSec, endSec, filterConfig);
+        if (!cancelled) onProcessedOutput(out);
+      } finally {
+        if (!cancelled) setIsAnalyzing(false);
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataset, activeChannels, startSec, endSec, filterConfig]);
+
   const handleRunAnalysis = async () => {
     if (!dataset) return;
-    const out = await analyzeEegDataset(dataset, activeChannels, startSec, endSec, filterConfig);
-    onProcessedOutput(out);
+    setIsAnalyzing(true);
+    try {
+      const out = await analyzeEegDataset(dataset, activeChannels, startSec, endSec, filterConfig);
+      onProcessedOutput(out);
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const focusData = useMemo(() => {
@@ -178,6 +222,45 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
     };
   }, [dataset, activeFocus, eegOutput, startSec, endSec]);
 
+  const stackedTraces = useMemo(() => {
+    if (!dataset || waveformViewMode !== 'multichannel') return [];
+    const fs = dataset.samplingRateHz;
+    const sIdx = Math.max(0, Math.floor(startSec * fs));
+    const eIdx = Math.min(dataset.totalSamples, Math.max(sIdx + 32, Math.floor(endSec * fs)));
+    const rawArrays = activeChannels.map((ch) => {
+      const comp = eegOutput?.channelResults[ch];
+      return {
+        ch,
+        timeSec:
+          comp?.timeSec ??
+          Array.from({ length: eIdx - sIdx }, (_, i) => Number(((sIdx + i) / fs).toFixed(4))),
+        vec: comp ? comp.filtered : dataset.channels[ch].slice(sIdx, eIdx),
+      };
+    });
+    let maxDev = 25;
+    for (const item of rawArrays) {
+      let mean = 0;
+      for (let i = 0; i < item.vec.length; i++) mean += item.vec[i];
+      mean /= Math.max(1, item.vec.length);
+      for (let i = 0; i < item.vec.length; i++) {
+        const d = Math.abs(item.vec[i] - mean);
+        if (d > maxDev) maxDev = d;
+      }
+    }
+    const stepOffset = Math.max(40, Math.ceil(maxDev * 1.8));
+    return rawArrays.map((item, idx) => {
+      let mean = 0;
+      for (let i = 0; i < item.vec.length; i++) mean += item.vec[i];
+      mean /= Math.max(1, item.vec.length);
+      const offset = (rawArrays.length - 1 - idx) * stepOffset;
+      return {
+        ch: item.ch,
+        timeSec: item.timeSec,
+        y: Array.from(item.vec, (v) => v - mean + offset),
+      };
+    });
+  }, [dataset, waveformViewMode, activeChannels, startSec, endSec, eegOutput]);
+
   const fftComparison = useMemo(() => {
     if (!dataset || !focusData) return null;
     const rawFft = computeMagnitudeSpectrum(focusData.raw, dataset.samplingRateHz, 512, 'hann');
@@ -191,18 +274,16 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
     if (!dataset || !focusData) return null;
     const vec = focusData.filtered ?? focusData.raw;
     const spec = computeStftSpectrogram(vec, dataset.samplingRateHz, 256, 'hann', 120);
-    const maxHz = Math.min(60, dataset.samplingRateHz / 2);
-    const stopIdx = spec.frequencies.findIndex((f) => f > maxHz);
+    const stopIdx = spec.frequencies.findIndex((f) => f > maxFreqHz);
     const cut = stopIdx === -1 ? spec.frequencies.length : stopIdx;
     return {
       times: spec.times.map((t) => Number((t + startSec).toFixed(2))),
       frequencies: spec.frequencies.slice(0, cut),
       zDb: spec.zDb.slice(0, cut),
     };
-  }, [dataset, focusData, startSec]);
+  }, [dataset, focusData, startSec, maxFreqHz]);
 
   const { registerRecords } = useProvenance();
-  const nyquist = dataset ? Math.floor(dataset.samplingRateHz / 2) : 128;
   const processedFocus = eegOutput?.channelResults[activeFocus] ?? null;
 
   useEffect(() => {
@@ -505,61 +586,112 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
             </div>
             <button
               type="button"
+              disabled={isAnalyzing}
               onClick={handleRunAnalysis}
-              className="sonora-pill-ocean inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-[13px] sm:w-auto"
+              className="sonora-pill-ocean inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-[13px] disabled:opacity-50 sm:w-auto"
             >
               <Play className="h-3.5 w-3.5 shrink-0" />
-              Jalankan Analisis EEG
+              {isAnalyzing ? 'Menghitung Live…' : 'Jalankan Analisis EEG'}
             </button>
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="min-w-0 lg:col-span-5">
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <span className="font-medium text-[var(--text-secondary)]">Kanal Aktif</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-[var(--text-secondary)]">Fokus:</span>
-                  <select
-                    data-prov-ignore="true"
-                    value={activeFocus}
-                    onChange={(e) => onSelectFocusChannel(e.target.value)}
-                    className="sonora-select px-3 py-0.5 font-mono text-[12px]"
-                  >
-                    {activeChannels.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+            <div className="min-w-0 space-y-3 lg:col-span-5">
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                  <span className="font-medium text-[var(--text-secondary)]">Kanal Aktif</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[var(--text-secondary)]">Fokus:</span>
+                    <select
+                      data-prov-ignore="true"
+                      value={activeFocus}
+                      onChange={(e) => onSelectFocusChannel(e.target.value)}
+                      className="sonora-select px-3 py-0.5 font-mono text-[12px]"
+                    >
+                      {activeChannels.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {dataset.channelNames.map((ch) => {
+                    const selected = activeChannels.includes(ch);
+                    return (
+                      <button
+                        key={ch}
+                        type="button"
+                        data-prov-ignore="true"
+                        onClick={() =>
+                          setSelectedChannels((prev) =>
+                            prev.includes(ch)
+                              ? prev.length > 1
+                                ? prev.filter((x) => x !== ch)
+                                : prev
+                              : [...prev, ch]
+                          )
+                        }
+                        className={`rounded-full border-2 px-3 py-1 font-mono text-[12px] font-semibold transition-colors ${
+                          selected
+                            ? 'border-[var(--accent-text)] bg-[var(--accent-text)] text-white'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {ch}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {dataset.channelNames.map((ch) => {
-                  const selected = activeChannels.includes(ch);
-                  return (
-                    <button
-                      key={ch}
-                      type="button"
-                      data-prov-ignore="true"
-                      onClick={() =>
-                        setSelectedChannels((prev) =>
-                          prev.includes(ch)
-                            ? prev.length > 1
-                              ? prev.filter((x) => x !== ch)
-                              : prev
-                            : [...prev, ch]
-                        )
-                      }
-                      className={`rounded-full border-2 px-3 py-1 font-mono text-[12px] font-semibold transition-colors ${
-                        selected
-                          ? 'border-[var(--accent-text)] bg-[var(--accent-text)] text-white'
-                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {ch}
-                    </button>
-                  );
-                })}
+
+              {/* Time Window Controls */}
+              <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-3">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                  <span className="font-semibold text-[var(--text-secondary)]">Jendela Waktu Analisis</span>
+                  <ProvNumber id="eeg.window.range" kind="Parameter" compact>
+                    {startSec.toFixed(1)}–{endSec.toFixed(1)} s
+                  </ProvNumber>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <div data-prov-ignore="true" className="flex justify-between text-[11px] text-[var(--text-secondary)]">
+                      <span>Mulai</span>
+                      <span className="font-mono font-semibold">{startSec.toFixed(1)} s</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(0, Number((dataset.durationSec - 1).toFixed(1)))}
+                      step={0.5}
+                      value={startSec}
+                      onChange={(e) => {
+                        const nextStart = Number(e.target.value);
+                        setStartSec(nextStart);
+                        if (endSec <= nextStart + 0.5) {
+                          setEndSec(Math.min(dataset.durationSec, Number((nextStart + 1).toFixed(1))));
+                        }
+                      }}
+                      className="sonora-slider mt-1 w-full"
+                    />
+                  </div>
+                  <div>
+                    <div data-prov-ignore="true" className="flex justify-between text-[11px] text-[var(--text-secondary)]">
+                      <span>Akhir</span>
+                      <span className="font-mono font-semibold">{endSec.toFixed(1)} s</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={Math.min(dataset.durationSec, Number((startSec + 1).toFixed(1)))}
+                      max={Number(dataset.durationSec.toFixed(1))}
+                      step={0.5}
+                      value={endSec}
+                      onChange={(e) => setEndSec(Number(e.target.value))}
+                      className="sonora-slider mt-1 w-full"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -615,29 +747,59 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     </ProvNumber>
                   </span>
                 </label>
-                <div className="flex items-center gap-1.5">
+                <div className="space-y-1.5">
                   <input
-                    type="number"
+                    type="range"
                     min={0.5}
-                    max={nyquist - 2}
+                    max={Math.max(1.5, nyquist - 2)}
                     step={0.5}
-                    value={filterConfig.cutoffHz}
-                    onChange={(e) =>
-                      onUpdateFilterConfig({ cutoffHz: Number(e.target.value) || 1 })
-                    }
-                    className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
+                    value={Math.min(filterConfig.cutoffHz, Math.max(1.5, nyquist - 2))}
+                    onChange={(e) => {
+                      const nextLow = Number(e.target.value);
+                      onUpdateFilterConfig({
+                        cutoffHz: nextLow,
+                        cutoffHighHz: Math.max(nextLow + 1, filterConfig.cutoffHighHz),
+                      });
+                    }}
+                    className="sonora-slider w-full"
                   />
                   <input
-                    type="number"
-                    min={filterConfig.cutoffHz + 1}
-                    max={nyquist - 1}
+                    type="range"
+                    min={Math.min(nyquist - 0.5, filterConfig.cutoffHz + 0.5)}
+                    max={Math.max(2, nyquist - 0.5)}
                     step={0.5}
-                    value={filterConfig.cutoffHighHz}
+                    disabled={filterConfig.type === 'lowpass' || filterConfig.type === 'highpass'}
+                    value={Math.min(filterConfig.cutoffHighHz, Math.max(2, nyquist - 0.5))}
                     onChange={(e) =>
-                      onUpdateFilterConfig({ cutoffHighHz: Number(e.target.value) || 40 })
+                      onUpdateFilterConfig({ cutoffHighHz: Number(e.target.value) })
                     }
-                    className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[12px]"
+                    className="sonora-slider w-full disabled:opacity-45"
                   />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0.5}
+                      max={nyquist - 1}
+                      step={0.5}
+                      value={filterConfig.cutoffHz}
+                      onChange={(e) =>
+                        onUpdateFilterConfig({ cutoffHz: Number(e.target.value) || 1 })
+                      }
+                      className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11.5px]"
+                    />
+                    <input
+                      type="number"
+                      min={filterConfig.cutoffHz + 0.5}
+                      max={nyquist - 0.5}
+                      step={0.5}
+                      disabled={filterConfig.type === 'lowpass' || filterConfig.type === 'highpass'}
+                      value={filterConfig.cutoffHighHz}
+                      onChange={(e) =>
+                        onUpdateFilterConfig({ cutoffHighHz: Number(e.target.value) || 40 })
+                      }
+                      className="min-w-0 flex-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11.5px] disabled:opacity-45"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="min-w-0">
@@ -648,6 +810,17 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   </ProvNumber>
                 </label>
                 <input
+                  type="range"
+                  min={filterConfig.architecture === 'IIR' ? 1 : 8}
+                  max={filterConfig.architecture === 'IIR' ? 8 : 128}
+                  step={filterConfig.architecture === 'IIR' ? 1 : 4}
+                  value={filterConfig.order}
+                  onChange={(e) =>
+                    onUpdateFilterConfig({ order: Math.max(1, Number(e.target.value) || 4) })
+                  }
+                  className="sonora-slider mt-2 w-full"
+                />
+                <input
                   type="number"
                   min={1}
                   max={128}
@@ -655,7 +828,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   onChange={(e) =>
                     onUpdateFilterConfig({ order: Math.max(1, Number(e.target.value) || 4) })
                   }
-                  className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-[12.5px]"
+                  className="mt-2 w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[12px]"
                 />
               </div>
             </div>
@@ -699,12 +872,50 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {/* Waveform Raw vs Filtered */}
+            {/* Waveform Raw vs Filtered or Multi-Channel Stacked */}
             <div className="sonora-card sonora-accent-warm p-5">
-              <h3 className="text-[16.5px] text-[var(--heading)]">
-                <span data-prov-ignore="true">Gambar 1. </span>
-                Gelombang EEG Kanal <span data-prov-ignore="true">{activeFocus}</span> (Mentah vs. Terfilter)
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[16.5px] text-[var(--heading)]">
+                  <span data-prov-ignore="true">Gambar 1. </span>
+                  {waveformViewMode === 'focus' ? (
+                    <>
+                      Gelombang EEG Kanal <span data-prov-ignore="true">{activeFocus}</span> (Mentah vs. Terfilter)
+                    </>
+                  ) : (
+                    <>
+                      Gelombang Multi-Kanal Terfilter (
+                      <ProvNumber id="eeg.dataset.channels" kind={eegDataKind} compact>
+                        {activeChannels.length} kanal
+                      </ProvNumber>
+                      )
+                    </>
+                  )}
+                </h3>
+                <div className="flex items-center gap-1 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setWaveformViewMode('focus')}
+                    className={`rounded-full px-2.5 py-0.5 transition-colors ${
+                      waveformViewMode === 'focus'
+                        ? 'bg-[var(--accent-text)] text-white'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    Kanal Fokus
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWaveformViewMode('multichannel')}
+                    className={`rounded-full px-2.5 py-0.5 transition-colors ${
+                      waveformViewMode === 'multichannel'
+                        ? 'bg-[var(--accent-text)] text-white'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    Multi-Kanal
+                  </button>
+                </div>
+              </div>
               <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
                 Amplitudo terukur (µV) sepanjang jendela waktu{' '}
                 <ProvNumber id="eeg.window.range" kind="Parameter" compact>
@@ -712,36 +923,65 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                 </ProvNumber>
                 .
               </p>
-              <PlotlyChart
-                isDark={isDark}
-                height={240}
-                data={[
-                  {
-                    x: focusData.timeSec,
-                    y: Array.from(focusData.raw),
-                    type: 'scatter',
-                    mode: 'lines',
-                    name: `Raw ${activeFocus}`,
-                    line: { color: lineRaw, width: 1.2 },
-                  },
-                  ...(focusData.filtered
-                    ? [
-                        {
-                          x: focusData.timeSec,
-                          y: Array.from(focusData.filtered),
-                          type: 'scatter' as const,
-                          mode: 'lines' as const,
-                          name: `Filtered ${activeFocus}`,
-                          line: { color: lineFilt, width: 1.6 },
-                        },
-                      ]
-                    : []),
-                ]}
-                layout={{
-                  xaxis: { title: { text: 'Waktu (detik)' } },
-                  yaxis: { title: { text: 'Amplitudo (µV)' } },
-                }}
-              />
+              {waveformViewMode === 'focus' ? (
+                <PlotlyChart
+                  isDark={isDark}
+                  height={240}
+                  data={[
+                    {
+                      x: focusData.timeSec,
+                      y: Array.from(focusData.raw),
+                      type: 'scatter',
+                      mode: 'lines',
+                      name: `Raw ${activeFocus}`,
+                      line: { color: lineRaw, width: 1.2 },
+                    },
+                    ...(focusData.filtered
+                      ? [
+                          {
+                            x: focusData.timeSec,
+                            y: Array.from(focusData.filtered),
+                            type: 'scatter' as const,
+                            mode: 'lines' as const,
+                            name: `Filtered ${activeFocus}`,
+                            line: { color: lineFilt, width: 1.6 },
+                          },
+                        ]
+                      : []),
+                  ]}
+                  layout={{
+                    xaxis: { title: { text: 'Waktu (detik)' } },
+                    yaxis: { title: { text: 'Amplitudo (µV)' } },
+                  }}
+                />
+              ) : (
+                <PlotlyChart
+                  isDark={isDark}
+                  height={240}
+                  data={stackedTraces.map((tr, i) => {
+                    const palette = [
+                      plotColors.filt,
+                      plotColors.delta,
+                      plotColors.theta,
+                      plotColors.alpha,
+                      plotColors.beta,
+                      plotColors.gamma,
+                    ];
+                    return {
+                      x: tr.timeSec,
+                      y: tr.y,
+                      type: 'scatter' as const,
+                      mode: 'lines' as const,
+                      name: tr.ch,
+                      line: { color: palette[i % palette.length], width: 1.4 },
+                    };
+                  })}
+                  layout={{
+                    xaxis: { title: { text: 'Waktu (detik)' } },
+                    yaxis: { title: { text: 'Amplitudo Bertumpuk (µV)' } },
+                  }}
+                />
+              )}
             </div>
 
             {/* FFT & Welch PSD */}
@@ -752,14 +992,22 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   {processedFocus ? 'Power Spectral Density (Welch PSD) · ' : 'Spektrum FFT · '}
                   <span data-prov-ignore="true">{activeFocus}</span>
                 </h3>
-                <span className="inline-flex flex-wrap items-center gap-1">
+                <div className="inline-flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-prov-ignore="true"
+                    onClick={() => setShowFullFreq((v) => !v)}
+                    className="rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--heading)] hover:border-[var(--accent)]"
+                  >
+                    {showFullFreq ? 'Fokus 0–60 Hz' : `Penuh (${nyquist} Hz)`}
+                  </button>
                   <ProvNumber id="param.eeg.welch_nperseg" kind="Parameter" compact>
                     n={dataset.samplingRateHz >= 256 ? 512 : 256}
                   </ProvNumber>
                   <ProvNumber id="param.eeg.welch_overlap_ratio" kind="Parameter" compact>
                     50%
                   </ProvNumber>
-                </span>
+                </div>
               </div>
               <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
                 Pita standar:{' '}
@@ -775,11 +1023,10 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                   height={240}
                   data={[
                     {
-                      x: processedFocus.psdBefore.frequencies.filter((f) => f <= Math.min(60, nyquist)),
+                      x: processedFocus.psdBefore.frequencies.filter((f) => f <= maxFreqHz),
                       y: processedFocus.psdBefore.psd.slice(
                         0,
-                        processedFocus.psdBefore.frequencies.filter((f) => f <= Math.min(60, nyquist))
-                          .length
+                        processedFocus.psdBefore.frequencies.filter((f) => f <= maxFreqHz).length
                       ),
                       type: 'scatter',
                       mode: 'lines',
@@ -787,11 +1034,10 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                       line: { color: lineRaw, width: 1.4 },
                     },
                     {
-                      x: processedFocus.psdAfter.frequencies.filter((f) => f <= Math.min(60, nyquist)),
+                      x: processedFocus.psdAfter.frequencies.filter((f) => f <= maxFreqHz),
                       y: processedFocus.psdAfter.psd.slice(
                         0,
-                        processedFocus.psdAfter.frequencies.filter((f) => f <= Math.min(60, nyquist))
-                          .length
+                        processedFocus.psdAfter.frequencies.filter((f) => f <= maxFreqHz).length
                       ),
                       type: 'scatter',
                       mode: 'lines',
@@ -800,7 +1046,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     },
                   ]}
                   layout={{
-                    xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, Math.min(60, nyquist)] },
+                    xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, maxFreqHz] },
                     yaxis: { title: { text: 'PSD (µV²/Hz)' } },
                   }}
                 />
@@ -811,11 +1057,10 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                     height={240}
                     data={[
                       {
-                        x: fftComparison.rawFft.frequencies.filter((f) => f <= Math.min(60, nyquist)),
+                        x: fftComparison.rawFft.frequencies.filter((f) => f <= maxFreqHz),
                         y: fftComparison.rawFft.magnitudeLinear.slice(
                           0,
-                          fftComparison.rawFft.frequencies.filter((f) => f <= Math.min(60, nyquist))
-                            .length
+                          fftComparison.rawFft.frequencies.filter((f) => f <= maxFreqHz).length
                         ),
                         type: 'scatter',
                         mode: 'lines',
@@ -824,7 +1069,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
                       },
                     ]}
                     layout={{
-                      xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, Math.min(60, nyquist)] },
+                      xaxis: { title: { text: 'Frekuensi (Hz)' }, range: [0.5, maxFreqHz] },
                       yaxis: { title: { text: 'Magnitudo (µV)' } },
                     }}
                   />
@@ -841,7 +1086,7 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
                 Evolusi waktu-frekuensi (
                 <ProvNumber id="eeg.dataset.nyquist" kind="Dihitung" compact>
-                  0–{Math.min(60, nyquist)} Hz
+                  0–{maxFreqHz} Hz
                 </ProvNumber>
                 ).
               </p>
@@ -990,6 +1235,57 @@ export const EEGAnalysis: React.FC<EEGAnalysisProps> = ({
               )}
             </div>
           </div>
+
+          {eegOutput && eegOutput.evaluationRows.length > 0 && (
+            <div className="sonora-card sonora-accent-ocean p-5">
+              <h3 className="text-[16.5px] text-[var(--heading)]">
+                Ringkasan Evaluasi Kanal Terfilter (
+                <ProvNumber id="eeg.dataset.channels" kind={eegDataKind} compact>
+                  {eegOutput.evaluationRows.length} kanal aktif
+                </ProvNumber>
+                )
+              </h3>
+              <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
+                Perubahan daya total dan pita Alpha setelah penerapan filter digital offline pada setiap kanal yang dipilih.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] border-collapse text-left text-[13px]" data-prov-ignore="true">
+                  <thead>
+                    <tr className="border-b-2 border-[var(--border)] text-[var(--text-secondary)]">
+                      <th className="py-2 pr-3 font-bold">Kanal</th>
+                      <th className="px-2 py-2 font-bold">Filter Aktif</th>
+                      <th className="px-2 py-2 text-right font-bold">Daya Sebelum (µV²)</th>
+                      <th className="px-2 py-2 text-right font-bold">Daya Sesudah (µV²)</th>
+                      <th className="px-2 py-2 text-right font-bold">Perubahan Total (%)</th>
+                      <th className="py-2 pl-2 text-right font-bold">Waktu Proses (ms)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--divider)] font-mono tabular-nums">
+                    {eegOutput.evaluationRows.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={row.channel === activeFocus ? 'bg-[var(--surface-alt)] font-semibold' : ''}
+                      >
+                        <td className="py-2 pr-3 font-sans font-bold text-[var(--heading)]">{row.channel}</td>
+                        <td className="px-2 py-2 font-sans text-[12px] text-[var(--text-secondary)]">
+                          {row.filterSummary}
+                        </td>
+                        <td className="px-2 py-2 text-right">{row.powerBeforeUv2.toFixed(2)}</td>
+                        <td className="px-2 py-2 text-right text-[var(--accent-text)]">
+                          {row.powerAfterUv2.toFixed(2)}
+                        </td>
+                        <td className="px-2 py-2 text-right">
+                          {row.powerChangePct >= 0 ? '+' : ''}
+                          {row.powerChangePct.toFixed(1)}%
+                        </td>
+                        <td className="py-2 pl-2 text-right">{row.processingTimeMs.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>

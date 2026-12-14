@@ -259,9 +259,13 @@ export function runAudioEegRelationshipAnalysis(
       ? lowBandVals.reduce((acc, v) => acc + v, 0) / lowBandVals.length
       : 0;
 
-  // Forward Ridge-Regularized TRF across causal window [0, 350 ms] with ~16 lag basis steps
+  // Forward Ridge-Regularized TRF across causal window adapted to maxLagMs / overlap length
   const trfSteps = 15;
-  const maxTrfSamples = Math.min(Math.floor(alignedLen / 4), Math.round(0.35 * eegSampleRate));
+  const targetTrfSec = Math.min(0.5, Math.max(0.15, config.maxLagMs / 1000));
+  const maxTrfSamples = Math.max(
+    trfSteps - 1,
+    Math.min(Math.floor(alignedLen / 4), Math.round(targetTrfSec * eegSampleRate))
+  );
   const stepSamples = Math.max(1, Math.floor(maxTrfSamples / (trfSteps - 1)));
   const trfLagIndices = Array.from({ length: trfSteps }, (_, k) => k * stepSamples);
   const trfLagsMs = trfLagIndices.map((idx) => Number(((idx / eegSampleRate) * 1000).toFixed(1)));

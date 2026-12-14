@@ -8,6 +8,7 @@ import { EegDataset } from '../dsp/eegOffline';
 import { buildRelationshipProvenance } from '../dsp/provenance';
 import { extractAudioEnvelope } from '../dsp/relationship';
 import { uploadAudioAsset } from '../services/audioService';
+import { uploadEegFile } from '../services/eegService';
 import { analyzeAudioEegRelationship } from '../services/relationshipService';
 import {
   AudioSignalData,
@@ -22,6 +23,9 @@ interface AudioEEGRelationshipProps {
   eegDataset: EegDataset | null;
   relationshipResult: RelationshipAnalysisResult | null;
   isDark: boolean;
+  onLoadEegDataset?: (ds: EegDataset) => void;
+  onUploadAudioFallback?: (file: File) => void;
+  onNavigateToEeg?: () => void;
   onResultComputed: (res: RelationshipAnalysisResult) => void;
 }
 
@@ -31,12 +35,17 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
   eegDataset,
   relationshipResult,
   isDark,
+  onLoadEegDataset,
+  onUploadAudioFallback,
+  onNavigateToEeg,
   onResultComputed,
 }) => {
   const customAudioRef = useRef<HTMLInputElement | null>(null);
+  const quickEegRef = useRef<HTMLInputElement | null>(null);
   const [customStimulus, setCustomStimulus] = useState<AudioSignalData | null>(null);
   const [audioVersion, setAudioVersion] = useState<string>('original');
   const [envelopeCutoffHz, setEnvelopeCutoffHz] = useState<number>(12);
+  const [isComputing, setIsComputing] = useState<boolean>(false);
 
   const [selectedEegChannel, setSelectedEegChannel] = useState<string>(
     eegDataset?.channelNames[0] ?? ''
@@ -116,10 +125,96 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       const { audio } = await uploadAudioAsset(file);
       setCustomStimulus(audio);
       setAudioVersion('custom');
+      if (!noisyAudio && onUploadAudioFallback) {
+        onUploadAudioFallback(file);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca berkas audio stimulus.');
     }
   };
+
+  const handleQuickUploadEeg = async (file: File) => {
+    setErrorMsg(null);
+    try {
+      const res = await uploadEegFile(file, 256);
+      if (res.kind === 'dataset' && res.dataset && onLoadEegDataset) {
+        onLoadEegDataset(res.dataset);
+        setSelectedEegChannel(res.dataset.channelNames[0] ?? '');
+        setTriggerOffsetSec(0);
+      } else if (res.kind === 'csv-preview') {
+        setErrorMsg('Berkas CSV memerlukan pemetaan kolom di halaman EEG Analysis.');
+        onNavigateToEeg?.();
+      } else if (res.kind === 'backend-required') {
+        setErrorMsg(res.message ?? 'Format memerlukan backend Python MNE-Python.');
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca berkas EEG.');
+    }
+  };
+
+  // Clamp triggerOffsetSec when dataset duration changes
+  useEffect(() => {
+    if (!eegDataset) {
+      setTriggerOffsetSec(0);
+      return;
+    }
+    const maxOffset = Math.max(0, Number((eegDataset.durationSec - 0.5).toFixed(1)));
+    setTriggerOffsetSec((prev) => Math.min(prev, maxOffset));
+  }, [eegDataset?.id, eegDataset?.durationSec]);
+
+  // Reactive live recomputation whenever both Audio & EEG and any slider/param change
+  useEffect(() => {
+    if (!selectedAudio || !eegDataset || !activeEegCh) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsComputing(true);
+      setErrorMsg(null);
+      try {
+        const cfg: RelationshipConfig = {
+          audioVersionLabel: audioVersion,
+          eegChannel: activeEegCh,
+          trialIndex,
+          hasTriggerAlignment,
+          triggerOffsetSec,
+          envelopeCutoffHz,
+          maxLagMs,
+          trfRidgeLambda,
+          permutations: 60,
+        };
+        const { result } = await analyzeAudioEegRelationship(
+          selectedAudio.samples,
+          selectedAudio.sampleRate,
+          eegDataset.channels[activeEegCh],
+          eegDataset.samplingRateHz,
+          cfg
+        );
+        if (!cancelled) onResultComputed(result);
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMsg(err instanceof Error ? err.message : 'Gagal menjalankan analisis Audio–EEG.');
+        }
+      } finally {
+        if (!cancelled) setIsComputing(false);
+      }
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    selectedAudio,
+    eegDataset,
+    activeEegCh,
+    audioVersion,
+    trialIndex,
+    hasTriggerAlignment,
+    triggerOffsetSec,
+    envelopeCutoffHz,
+    maxLagMs,
+    trfRidgeLambda,
+  ]);
 
   const handleRunRelationship = async () => {
     setErrorMsg(null);
@@ -132,6 +227,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       return;
     }
 
+    setIsComputing(true);
     try {
       const cfg: RelationshipConfig = {
         audioVersionLabel: audioVersion,
@@ -154,6 +250,8 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
       onResultComputed(result);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menjalankan analisis Audio–EEG.');
+    } finally {
+      setIsComputing(false);
     }
   };
 
@@ -312,14 +410,40 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                 Pilih kanal EEG, trial eksperimen, dan penyelarasan trigger bila tersedia.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleRunRelationship}
-              className="sonora-pill-coral inline-flex w-full items-center justify-center gap-1.5 px-4 py-2 text-[13px] sm:w-auto"
-            >
-              <Play className="h-3.5 w-3.5 shrink-0" />
-              Analisis Relasi
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onLoadEegDataset && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => quickEegRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Unggah EEG
+                  </button>
+                  <input
+                    ref={quickEegRef}
+                    type="file"
+                    accept=".edf,.csv,.txt,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleQuickUploadEeg(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </>
+              )}
+              <button
+                type="button"
+                disabled={isComputing}
+                onClick={handleRunRelationship}
+                className="sonora-pill-coral inline-flex w-full items-center justify-center gap-1.5 px-4 py-2 text-[13px] disabled:opacity-50 sm:w-auto"
+              >
+                <Play className="h-3.5 w-3.5 shrink-0" />
+                {isComputing ? 'Menghitung Live…' : 'Analisis Relasi'}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -361,16 +485,21 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Offset Trigger (detik)
+              <label className="mb-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                <span>Offset Trigger</span>
+                <span data-prov-ignore="true" className="font-mono font-semibold text-[var(--heading)]">
+                  {triggerOffsetSec.toFixed(1)} s
+                </span>
               </label>
               <input
-                type="number"
+                type="range"
                 min={0}
+                max={Math.max(0.5, eegDataset ? Number((eegDataset.durationSec - 0.5).toFixed(1)) : 10)}
                 step={0.1}
+                disabled={!eegDataset}
                 value={triggerOffsetSec}
-                onChange={(e) => setTriggerOffsetSec(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
+                onChange={(e) => setTriggerOffsetSec(Number(e.target.value))}
+                className="sonora-slider mt-3 w-full disabled:opacity-45"
               />
             </div>
           </div>
@@ -387,29 +516,28 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
             </label>
             <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] text-[var(--text-secondary)]">
               <ProvNumber id="rel.param.max_lag_ms" kind="Parameter" compact>
-                Lag maks
+                Lag {maxLagMs} ms
               </ProvNumber>
               <input
-                type="number"
+                type="range"
                 min={100}
                 max={1000}
                 step={50}
                 value={maxLagMs}
-                onChange={(e) => setMaxLagMs(Number(e.target.value) || 500)}
-                className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-right"
+                onChange={(e) => setMaxLagMs(Number(e.target.value))}
+                className="sonora-slider w-20"
               />
-              <span>ms ·</span>
               <ProvNumber id="rel.param.lambda" kind="Parameter" compact>
-                λ=
+                λ={trfRidgeLambda.toFixed(1)}
               </ProvNumber>
               <input
-                type="number"
+                type="range"
                 min={0.1}
                 max={10}
                 step={0.1}
                 value={trfRidgeLambda}
-                onChange={(e) => setTrfRidgeLambda(Number(e.target.value) || 1)}
-                className="w-14 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-right"
+                onChange={(e) => setTrfRidgeLambda(Number(e.target.value))}
+                className="sonora-slider w-16"
               />
               <span>· Perm:</span>
               <ProvNumber id="rel.param.permutations" kind="Parameter" compact>
@@ -514,7 +642,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
               <div className="mt-2 text-[12px] text-[var(--text-secondary)]">
                 Model maju Ridge (
                 <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
-                  0–350 ms
+                  0–{relationshipResult.trfLagsMs[relationshipResult.trfLagsMs.length - 1] ?? 350} ms
                 </ProvNumber>
                 )
               </div>
@@ -626,7 +754,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                   <span data-prov-ignore="true">Gambar 3. </span>
                   Koherensi Spektral Welch (
                   <ProvNumber id="rel.metric.coherence" kind={relKind} compact>
-                    0–30 Hz
+                    0–{Math.round(relationshipResult.coherenceFreqsHz[relationshipResult.coherenceFreqsHz.length - 1] ?? 30)} Hz
                   </ProvNumber>
                   )
                 </h3>
@@ -659,7 +787,7 @@ export const AudioEEGRelationship: React.FC<AudioEEGRelationshipProps> = ({
                   <span data-prov-ignore="true">Gambar 4. </span>
                   Temporal Response Function (TRF ·{' '}
                   <ProvNumber id="param.relationship.trf_lag_max_ms" kind="Parameter" compact>
-                    0–350 ms
+                    0–{relationshipResult.trfLagsMs[relationshipResult.trfLagsMs.length - 1] ?? 350} ms
                   </ProvNumber>
                   )
                 </h3>

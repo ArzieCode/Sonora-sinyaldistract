@@ -23,6 +23,7 @@ interface AudioProcessingProps {
   syntheticNoiseKind: SyntheticNoiseKind;
   syntheticSnrDb: number;
   noiseSegmentSec: number;
+  blockSize: number;
   isRecording: boolean;
   recordingDurationSec: number;
   micLevelDb: number;
@@ -36,11 +37,14 @@ interface AudioProcessingProps {
   onStopRecording: () => void;
   onUploadNoisy: (file: File) => void;
   onUploadReference: (file: File) => void;
+  onLoadDemoAudio: () => void;
+  onClearAudio: () => void;
   onSelectScenario: (s: DataScenario) => void;
   onChangeSyntheticNoise: (k: SyntheticNoiseKind) => void;
   onChangeSyntheticSnr: (db: number) => void;
   onApplyScenarioA: () => void;
   onChangeNoiseSegmentSec: (sec: number) => void;
+  onChangeBlockSize: (size: number) => void;
   onUpdateFir: (patch: Partial<FilterConfig>) => void;
   onUpdateIir: (patch: Partial<FilterConfig>) => void;
   onUpdateSpectral: (patch: Partial<SpectralSubtractionConfig>) => void;
@@ -57,6 +61,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
   syntheticNoiseKind,
   syntheticSnrDb,
   noiseSegmentSec,
+  blockSize,
   isRecording,
   recordingDurationSec,
   micLevelDb,
@@ -70,11 +75,14 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
   onStopRecording,
   onUploadNoisy,
   onUploadReference,
+  onLoadDemoAudio,
+  onClearAudio,
   onSelectScenario,
   onChangeSyntheticNoise,
   onChangeSyntheticSnr,
   onApplyScenarioA,
   onChangeNoiseSegmentSec,
+  onChangeBlockSize,
   onUpdateFir,
   onUpdateIir,
   onUpdateSpectral,
@@ -82,6 +90,18 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
 }) => {
   const noisyInputRef = useRef<HTMLInputElement | null>(null);
   const refInputRef = useRef<HTMLInputElement | null>(null);
+  const [viewStartSec, setViewStartSec] = useState<number>(0);
+  const [viewDurSec, setViewDurSec] = useState<number>(0);
+
+  useEffect(() => {
+    if (!noisyAudio) {
+      setViewStartSec(0);
+      setViewDurSec(0);
+      return;
+    }
+    setViewStartSec(0);
+    setViewDurSec(Number(noisyAudio.durationSec.toFixed(2)));
+  }, [noisyAudio?.id, noisyAudio?.durationSec]);
 
   const [playbackTrack, setPlaybackTrack] = useState<'original' | 'processed'>('original');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -127,26 +147,48 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
     setPlayTimeSec(0);
   };
 
-  // Waveforms
-  const origWave = useMemo(
-    () =>
-      noisyAudio
-        ? downsampleWaveform(noisyAudio.samples, noisyAudio.sampleRate, 2000)
-        : { times: [], amplitudes: [] },
-    [noisyAudio]
-  );
+  // Waveforms adapted to inspection window
+  const origWave = useMemo(() => {
+    if (!noisyAudio) return { times: [], amplitudes: [] };
+    const sr = noisyAudio.sampleRate;
+    const total = noisyAudio.samples.length;
+    const sIdx = Math.max(0, Math.min(total - 16, Math.floor(viewStartSec * sr)));
+    const span = viewDurSec > 0 ? viewDurSec : noisyAudio.durationSec;
+    const eIdx = Math.min(total, Math.max(sIdx + 16, Math.floor((viewStartSec + span) * sr)));
+    const w = downsampleWaveform(noisyAudio.samples.slice(sIdx, eIdx), sr, 2000);
+    return {
+      times: w.times.map((t) => Number((t + viewStartSec).toFixed(4))),
+      amplitudes: w.amplitudes,
+    };
+  }, [noisyAudio, viewStartSec, viewDurSec]);
 
-  const procWave = useMemo(
-    () =>
-      activeResult
-        ? downsampleWaveform(
-            activeResult.outputAudio.samples,
-            activeResult.outputAudio.sampleRate,
-            2000
-          )
-        : { times: [], amplitudes: [] },
-    [activeResult]
-  );
+  const procWave = useMemo(() => {
+    if (!activeResult) return { times: [], amplitudes: [] };
+    const sr = activeResult.outputAudio.sampleRate;
+    const total = activeResult.outputAudio.samples.length;
+    const sIdx = Math.max(0, Math.min(total - 16, Math.floor(viewStartSec * sr)));
+    const span = viewDurSec > 0 ? viewDurSec : activeResult.outputAudio.durationSec;
+    const eIdx = Math.min(total, Math.max(sIdx + 16, Math.floor((viewStartSec + span) * sr)));
+    const w = downsampleWaveform(activeResult.outputAudio.samples.slice(sIdx, eIdx), sr, 2000);
+    return {
+      times: w.times.map((t) => Number((t + viewStartSec).toFixed(4))),
+      amplitudes: w.amplitudes,
+    };
+  }, [activeResult, viewStartSec, viewDurSec]);
+
+  const refWave = useMemo(() => {
+    if (!referenceAudio || scenario === 'B') return null;
+    const sr = referenceAudio.sampleRate;
+    const total = referenceAudio.samples.length;
+    const sIdx = Math.max(0, Math.min(total - 16, Math.floor(viewStartSec * sr)));
+    const span = viewDurSec > 0 ? viewDurSec : referenceAudio.durationSec;
+    const eIdx = Math.min(total, Math.max(sIdx + 16, Math.floor((viewStartSec + span) * sr)));
+    const w = downsampleWaveform(referenceAudio.samples.slice(sIdx, eIdx), sr, 1600);
+    return {
+      times: w.times.map((t) => Number((t + viewStartSec).toFixed(4))),
+      amplitudes: w.amplitudes,
+    };
+  }, [referenceAudio, scenario, viewStartSec, viewDurSec]);
 
   // Spectrograms
   const origSpec = useMemo(
@@ -212,7 +254,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
       noisyAudio,
       referenceAudio,
       scenario,
-      1024,
+      blockSize,
       noiseSegmentSec,
       iirDesign.maxPoleMagnitude
     );
@@ -227,6 +269,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
     scenario,
     syntheticSnrDb,
     noiseSegmentSec,
+    blockSize,
     firConfig,
     iirConfig,
     spectralConfig,
@@ -359,8 +402,34 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 'Rekam Mikrofon'
               )}
             </button>
+
+            {!noisyAudio ? (
+              <button
+                type="button"
+                onClick={onLoadDemoAudio}
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2 text-[12.5px] font-bold text-[var(--accent-text)] transition-colors hover:border-[var(--accent)]"
+              >
+                Muat Demo Audio
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClearAudio}
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2 text-[12.5px] font-bold text-[var(--text-secondary)] transition-colors hover:border-[var(--error)] hover:text-[var(--error)]"
+              >
+                Bersihkan
+              </button>
+            )}
           </div>
         </div>
+
+        {!noisyAudio && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[var(--accent)]/40 bg-[var(--surface-alt)] px-4 py-3 text-[13px]">
+            <span className="text-[var(--text-secondary)]">
+              Belum ada sinyal audio aktif. Unggah rekaman WAV/MP3/FLAC atau rekam mikrofon laptop — ketiga metode filter akan memproses otomatis begitu audio masuk.
+            </span>
+          </div>
+        )}
 
         {/* Metadata & Playback Bar */}
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -622,19 +691,34 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[var(--text-secondary)]">Segmen Noise Awal:</span>
                 <input
-                  type="number"
-                  min={0.5}
-                  max={5}
-                  step={0.5}
+                  type="range"
+                  min={0.2}
+                  max={Math.max(0.5, noisyAudio ? Number((noisyAudio.durationSec * 0.7).toFixed(1)) : 5)}
+                  step={0.1}
                   value={noiseSegmentSec}
-                  onChange={(e) => onChangeNoiseSegmentSec(Number(e.target.value) || 2)}
-                  className="w-16 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-center font-mono text-[12.5px]"
+                  onChange={(e) => onChangeNoiseSegmentSec(Number(e.target.value))}
+                  className="sonora-slider w-24"
                 />
                 <ProvNumber id="audio.scenario.noise_segment_sec" kind="Parameter" compact>
-                  {noiseSegmentSec} detik
+                  {noiseSegmentSec.toFixed(1)} detik
                 </ProvNumber>
               </div>
             )}
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[12px] text-[var(--text-secondary)]">Blok:</span>
+              <select
+                data-prov="param.audio.block_size"
+                value={blockSize}
+                onChange={(e) => onChangeBlockSize(Number(e.target.value))}
+                className="sonora-select px-3 py-1 font-mono text-[12px]"
+              >
+                <option value={256}>256</option>
+                <option value={512}>512</option>
+                <option value={1024}>1024</option>
+                <option value={2048}>2048</option>
+              </select>
+            </div>
           </div>
 
           <button
@@ -645,7 +729,7 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
             className="sonora-pill-coral inline-flex w-full items-center justify-center gap-2 px-5 py-2 text-[13px] disabled:opacity-45 sm:w-auto"
           >
             <Wand2 className="h-3.5 w-3.5 shrink-0" />
-            {isRunningComparison ? 'Memproses 3 Metode…' : 'Proses & Bandingkan 3 Metode'}
+            {isRunningComparison ? 'Memproses Live…' : 'Proses & Bandingkan 3 Metode'}
           </button>
         </div>
       </section>
@@ -738,12 +822,27 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 </ProvNumber>
               </label>
               <input
+                type="range"
+                min={20}
+                max={Math.max(40, nyquist - 30)}
+                step={10}
+                value={Math.min(firConfig.cutoffHz, Math.max(40, nyquist - 30))}
+                onChange={(e) => {
+                  const nextC1 = Number(e.target.value);
+                  onUpdateFir({
+                    cutoffHz: nextC1,
+                    cutoffHighHz: Math.max(nextC1 + 20, firConfig.cutoffHighHz),
+                  });
+                }}
+                className="sonora-slider mt-1.5 w-full"
+              />
+              <input
                 type="number"
                 min={20}
-                max={nyquist - 50}
+                max={nyquist - 20}
                 value={firConfig.cutoffHz}
                 onChange={(e) => onUpdateFir({ cutoffHz: Number(e.target.value) || 200 })}
-                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
+                className="mt-1.5 w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[12px]"
               />
             </div>
             <div className="min-w-0">
@@ -754,13 +853,23 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 </ProvNumber>
               </label>
               <input
+                type="range"
+                min={Math.min(nyquist - 10, firConfig.cutoffHz + 20)}
+                max={Math.max(60, nyquist - 10)}
+                step={10}
+                disabled={firConfig.type === 'lowpass' || firConfig.type === 'highpass'}
+                value={Math.min(firConfig.cutoffHighHz, Math.max(60, nyquist - 10))}
+                onChange={(e) => onUpdateFir({ cutoffHighHz: Number(e.target.value) })}
+                className="sonora-slider mt-1.5 w-full disabled:opacity-45"
+              />
+              <input
                 type="number"
                 min={firConfig.cutoffHz + 20}
                 max={nyquist - 10}
                 disabled={firConfig.type === 'lowpass' || firConfig.type === 'highpass'}
                 value={firConfig.cutoffHighHz}
                 onChange={(e) => onUpdateFir({ cutoffHighHz: Number(e.target.value) || 3000 })}
-                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px] disabled:opacity-45"
+                className="mt-1.5 w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[12px] disabled:opacity-45"
               />
             </div>
           </div>
@@ -806,12 +915,27 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 </ProvNumber>
               </label>
               <input
+                type="range"
+                min={20}
+                max={Math.max(40, nyquist - 30)}
+                step={10}
+                value={Math.min(iirConfig.cutoffHz, Math.max(40, nyquist - 30))}
+                onChange={(e) => {
+                  const nextC1 = Number(e.target.value);
+                  onUpdateIir({
+                    cutoffHz: nextC1,
+                    cutoffHighHz: Math.max(nextC1 + 20, iirConfig.cutoffHighHz),
+                  });
+                }}
+                className="sonora-slider mt-1.5 w-full"
+              />
+              <input
                 type="number"
                 min={20}
-                max={nyquist - 50}
+                max={nyquist - 20}
                 value={iirConfig.cutoffHz}
                 onChange={(e) => onUpdateIir({ cutoffHz: Number(e.target.value) || 120 })}
-                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px]"
+                className="mt-1.5 w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[12px]"
               />
             </div>
             <div className="min-w-0">
@@ -822,13 +946,23 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                 </ProvNumber>
               </label>
               <input
+                type="range"
+                min={Math.min(nyquist - 10, iirConfig.cutoffHz + 20)}
+                max={Math.max(60, nyquist - 10)}
+                step={10}
+                disabled={iirConfig.type === 'lowpass' || iirConfig.type === 'highpass'}
+                value={Math.min(iirConfig.cutoffHighHz, Math.max(60, nyquist - 10))}
+                onChange={(e) => onUpdateIir({ cutoffHighHz: Number(e.target.value) })}
+                className="sonora-slider mt-1.5 w-full disabled:opacity-45"
+              />
+              <input
                 type="number"
                 min={iirConfig.cutoffHz + 20}
                 max={nyquist - 10}
                 disabled={iirConfig.type === 'lowpass' || iirConfig.type === 'highpass'}
                 value={iirConfig.cutoffHighHz}
                 onChange={(e) => onUpdateIir({ cutoffHighHz: Number(e.target.value) || 1400 })}
-                className="w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[13px] disabled:opacity-45"
+                className="mt-1.5 w-full rounded-full border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[12px] disabled:opacity-45"
               />
             </div>
           </div>
@@ -950,10 +1084,47 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {/* Waveform Comparison */}
           <div className="sonora-card sonora-accent-warm p-4 sm:p-5">
-            <h3 className="text-[16px] sm:text-[16.5px] text-[var(--heading)]">
-              <span data-prov-ignore="true">Gambar 1. </span>
-              Gelombang Asli vs. Hasil Pemrosesan
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[16px] sm:text-[16.5px] text-[var(--heading)]">
+                <span data-prov-ignore="true">Gambar 1. </span>
+                Gelombang Asli vs. Hasil Pemrosesan
+              </h3>
+              {noisyAudio && (
+                <div
+                  data-prov-ignore="true"
+                  className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--text-secondary)]"
+                >
+                  <span>Mulai {viewStartSec.toFixed(1)}s</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(0, Number((noisyAudio.durationSec - 0.2).toFixed(2)))}
+                    step={0.1}
+                    value={viewStartSec}
+                    onChange={(e) => {
+                      const nextStart = Number(e.target.value);
+                      setViewStartSec(nextStart);
+                      if (nextStart + viewDurSec > noisyAudio.durationSec) {
+                        setViewDurSec(Math.max(0.2, Number((noisyAudio.durationSec - nextStart).toFixed(2))));
+                      }
+                    }}
+                    className="sonora-slider w-16"
+                    title="Geser awal jendela waktu"
+                  />
+                  <span>Lebar {(viewDurSec || noisyAudio.durationSec).toFixed(1)}s</span>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={Math.max(0.2, Number((noisyAudio.durationSec - viewStartSec).toFixed(2)))}
+                    step={0.1}
+                    value={viewDurSec || noisyAudio.durationSec}
+                    onChange={(e) => setViewDurSec(Number(e.target.value))}
+                    className="sonora-slider w-16"
+                    title="Ubah lebar jendela waktu"
+                  />
+                </div>
+              )}
+            </div>
             <p className="mb-2 text-[13px] text-[var(--text-secondary)]">
               Sumbu waktu tersinkronisasi untuk sinyal masukan bising, hasil filter aktif, dan referensi bersih bila tersedia.
             </p>
@@ -981,13 +1152,11 @@ export const AudioProcessing: React.FC<AudioProcessingProps> = ({
                       },
                     ]
                   : []),
-                ...(referenceAudio && scenario !== 'B'
+                ...(refWave
                   ? [
                       {
-                        x: downsampleWaveform(referenceAudio.samples, referenceAudio.sampleRate, 1600)
-                          .times,
-                        y: downsampleWaveform(referenceAudio.samples, referenceAudio.sampleRate, 1600)
-                          .amplitudes,
+                        x: refWave.times,
+                        y: refWave.amplitudes,
                         type: 'scatter' as const,
                         mode: 'lines' as const,
                         name: 'Referensi Bersih',

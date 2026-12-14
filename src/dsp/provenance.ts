@@ -1621,14 +1621,14 @@ export function buildRelationshipProvenance(
         value: Number(result.predictionScoreR.toFixed(3)),
         unit: 'r',
         kind: metricKind,
-        formula_latex: 'r_{\\text{TRF}} = \\text{corr}(\\mathbf{X}\\hat{\\mathbf{w}}, \\mathbf{y}),\\quad \\tau \\in [0, 350]\\,\\text{ms}',
+        formula_latex: 'r_{\\text{TRF}} = \\text{corr}(\\mathbf{X}\\hat{\\mathbf{w}}, \\mathbf{y}),\\quad \\tau \\in [0, ' + (result.trfLagsMs[result.trfLagsMs.length - 1] ?? 350) + ']\\,\\text{ms}',
         inputs: [
           { id: 'rel.param.lambda', label: 'Regularisasi Ridge (λ)', value: cfg.trfRidgeLambda, unit: '-', kind: 'Parameter' },
-          { id: 'param.relationship.trf_lag_max_ms', label: 'Rentang Lag TRF', value: '0–350', unit: 'ms', kind: 'Parameter' },
+          { id: 'param.relationship.trf_lag_max_ms', label: 'Rentang Lag TRF', value: `0–${result.trfLagsMs[result.trfLagsMs.length - 1] ?? 350}`, unit: 'ms', kind: 'Parameter' },
           { id: 'param.relationship.trf_steps', label: 'Basis Lag TRF', value: 15, unit: 'titik', kind: 'Parameter' },
         ],
         steps: [
-          `Menyusun matriks lag Toeplitz pada 15 titik lag (0–350 ms) dan menyelesaikan sistem linear Ridge (λ = ${cfg.trfRidgeLambda}).`,
+          `Menyusun matriks lag Toeplitz pada 15 titik lag (0–${result.trfLagsMs[result.trfLagsMs.length - 1] ?? 350} ms) dan menyelesaikan sistem linear Ridge (λ = ${cfg.trfRidgeLambda}).`,
           `Korelasi antara prediksi model maju Xŵ dan sinyal EEG = ${result.predictionScoreR.toFixed(4)}.`,
         ],
         code_ref: 'src/dsp/relationship.ts::runAudioEegRelationshipAnalysis',
@@ -1666,38 +1666,68 @@ export function buildRelationshipProvenance(
   return records;
 }
 
-export function buildLabProvenance(params: SignalLabParams): ProvenanceRecord[] {
-  const nyquist = params.sampleRateHz / 2;
+export interface LabProvenanceContext {
+  sourceMode: 'synthetic' | 'audio' | 'eeg';
+  datasetName?: string;
+  channelName?: string;
+  isDemoData?: boolean;
+  effectiveFs?: number;
+  windowStartSec?: number;
+  windowDurSec?: number;
+}
+
+export function buildLabProvenance(
+  params: SignalLabParams,
+  ctx?: LabProvenanceContext
+): ProvenanceRecord[] {
+  const mode = ctx?.sourceMode ?? 'synthetic';
+  const isRealInput = mode !== 'synthetic' && !ctx?.isDemoData;
+  const fs = ctx?.effectiveFs ?? params.sampleRateHz;
+  const nyquist = fs / 2;
+  const dataKind: ProvenanceKind = isRealInput ? 'Terukur' : 'DEMO';
+  const sourceLabel =
+    mode === 'audio'
+      ? `Audio Input (${ctx?.datasetName ?? 'Rekaman Audio'})`
+      : mode === 'eeg'
+        ? `Dataset EEG (${ctx?.datasetName ?? 'EEG'} · ${ctx?.channelName ?? 'CH'})`
+        : 'Laboratorium Sinyal (DEMO)';
+
   return [
     wrapWithProvenance({
       id: 'lab.param.fs',
-      label: 'Sampling Rate Simulasi (Fs)',
-      value: params.sampleRateHz,
+      label: isRealInput ? 'Sampling Rate Aktif (Fs)' : 'Sampling Rate Simulasi (Fs)',
+      value: fs,
       unit: 'Hz',
-      kind: 'DEMO',
-      formula_latex: 'F_s = ' + params.sampleRateHz + '\\;\\text{Hz},\\quad f_{\\text{Nyquist}} = \\frac{F_s}{2} = ' + nyquist + '\\;\\text{Hz}',
+      kind: dataKind,
+      formula_latex: 'F_s = ' + fs + '\\;\\text{Hz},\\quad f_{\\text{Nyquist}} = \\frac{F_s}{2} = ' + nyquist + '\\;\\text{Hz}',
       inputs: [{ id: 'param.lab.sample_rate_hz', label: 'Default params.yaml', value: 1000, unit: 'Hz', kind: 'Parameter' }],
-      steps: [`Menghasilkan N = ${params.sampleRateHz} sampel untuk simulasi berdurasi 1,0 detik.`],
+      steps: [
+        mode === 'synthetic'
+          ? `Menghasilkan N = ${fs} sampel untuk simulasi berdurasi 1,0 detik.`
+          : `Mengambil segmen ${ctx?.windowDurSec?.toFixed(2) ?? '1.00'} s (mulai ${(ctx?.windowStartSec ?? 0).toFixed(2)} s) pada Fs efektif ${fs} Hz dari ${ctx?.datasetName ?? 'berkas'}.`,
+      ],
       code_ref: 'src/pages/SignalLaboratory.tsx::sim',
       reference_ids: ['ref_11'],
-      status: 'simulasi',
-      catatan: 'Parameter simulasi edukasional (bukan data pengukuran fisik).',
-      source: 'Laboratorium Sinyal (DEMO)',
+      status: isRealInput ? 'data_nyata' : 'simulasi',
+      catatan: isRealInput
+        ? 'Berasal dari dataset audio/EEG aktual yang dimuat pengguna.'
+        : 'Parameter simulasi edukasional (bukan data pengukuran fisik).',
+      source: sourceLabel,
       page: 'lab',
     }),
     wrapWithProvenance({
       id: 'lab.metric.nyquist',
-      label: 'Batas Frekuensi Nyquist Simulasi',
+      label: 'Batas Frekuensi Nyquist',
       value: nyquist,
       unit: 'Hz',
       kind: 'Dihitung',
       formula_latex: 'f_{\\text{Nyquist}} = \\frac{F_s}{2}',
-      inputs: [{ id: 'lab.param.fs', label: 'Sampling Rate Simulasi', value: params.sampleRateHz, unit: 'Hz', kind: 'DEMO' }],
-      steps: [`f_Nyquist = ${params.sampleRateHz} / 2 = ${nyquist} Hz`],
+      inputs: [{ id: 'lab.param.fs', label: 'Sampling Rate Aktif', value: fs, unit: 'Hz', kind: dataKind }],
+      steps: [`f_Nyquist = ${fs} / 2 = ${nyquist} Hz`],
       code_ref: 'src/pages/SignalLaboratory.tsx::nyquist',
       reference_ids: ['ref_11'],
       status: 'terhitung',
-      catatan: 'Jika f₁ atau f₂ ≥ f_Nyquist, spektrum mengalami pelipatan frekuensi (aliasing).',
+      catatan: 'Frekuensi komponen di atas f_Nyquist mengalami pelipatan spektrum (aliasing).',
       source: 'Teorema Nyquist–Shannon',
       page: 'lab',
     }),
@@ -1754,63 +1784,63 @@ export function buildLabProvenance(params: SignalLabParams): ProvenanceRecord[] 
       label: 'Resolusi Kuantisasi (B-bit)',
       value: params.quantizationBits,
       unit: 'bit',
-      kind: 'DEMO',
+      kind: 'Parameter',
       formula_latex: 'L = 2^B - 1 = ' + (Math.pow(2, params.quantizationBits) - 1) + ',\\quad \\Delta_q = \\frac{2 R}{2^B - 1}',
       inputs: [],
       steps: [`Kuantisasi seragam ${params.quantizationBits}-bit menghasilkan ${Math.pow(2, params.quantizationBits) - 1} tingkat diskretisasi.`],
       code_ref: 'src/pages/SignalLaboratory.tsx::sim',
       reference_ids: ['ref_11'],
-      status: 'simulasi',
-      catatan: 'Demonstrasi kesalahan kuantisasi sinyal digital.',
-      source: 'Laboratorium Sinyal (DEMO)',
+      status: 'aktif',
+      catatan: 'Mengukur pengaruh kedalaman bit terhadap galat kuantisasi sinyal.',
+      source: sourceLabel,
       page: 'lab',
     }),
     wrapWithProvenance({
       id: 'lab.param.noise',
-      label: 'Level Noise Simulasi (σ)',
+      label: 'Level Noise Tambahan (σ)',
       value: Number(params.noiseStd.toFixed(2)),
-      unit: 'amp',
-      kind: 'DEMO',
+      unit: mode === 'eeg' ? 'µV' : 'amp',
+      kind: 'Parameter',
       formula_latex: 'x_{\\text{noisy}}[n] = x[n] + \\eta[n],\\quad \\sigma = ' + params.noiseStd.toFixed(2),
       inputs: [],
-      steps: [`Derau deterministik LCG PRNG ditambahkan dengan skala σ = ${params.noiseStd.toFixed(2)}.`],
+      steps: [`Derau deterministik LCG PRNG ditambahkan dengan skala σ = ${params.noiseStd.toFixed(2)} (0 = sinyal murni tanpa tambahan noise).`],
       code_ref: 'src/pages/SignalLaboratory.tsx::sim',
       reference_ids: ['ref_11'],
-      status: 'simulasi',
-      catatan: 'Menggunakan LCG deterministik agar eksperimen dapat direproduksi ulang.',
-      source: 'Laboratorium Sinyal (DEMO)',
+      status: 'aktif',
+      catatan: 'Gunakan 0.00 untuk memproses sinyal masukan murni tanpa injeksi noise uji.',
+      source: sourceLabel,
       page: 'lab',
     }),
     wrapWithProvenance({
       id: 'lab.param.cutoff',
-      label: 'Cutoff Filter Simulasi',
+      label: 'Cutoff Filter Aktif',
       value: params.cutoffHz,
       unit: 'Hz',
       kind: 'Parameter',
       formula_latex: 'f_c = ' + params.cutoffHz + '\\;\\text{Hz}',
       inputs: [],
-      steps: [`Frekuensi cutoff filter digital simulasi: ${params.cutoffHz} Hz.`],
+      steps: [`Frekuensi cutoff filter digital aktif: ${params.cutoffHz} Hz (Nyquist ${nyquist} Hz).`],
       code_ref: 'src/pages/SignalLaboratory.tsx::sim',
       reference_ids: ['ref_3'],
       status: 'aktif',
-      catatan: 'Parameter filter pada topik Filter FIR & IIR.',
-      source: 'Laboratorium Sinyal',
+      catatan: 'Parameter cutoff filter yang langsung diterapkan secara interaktif.',
+      source: sourceLabel,
       page: 'lab',
     }),
     wrapWithProvenance({
       id: 'lab.param.order',
-      label: 'Orde Filter Simulasi',
+      label: 'Orde Filter Aktif',
       value: params.filterOrder,
       unit: 'orde',
       kind: 'Parameter',
       formula_latex: 'M = ' + params.filterOrder,
       inputs: [],
-      steps: [`Arsitektur ${params.filterArchitecture} orde ${params.filterOrder}.`],
+      steps: [`Arsitektur ${params.filterArchitecture} (${params.filterType}) orde ${params.filterOrder}.`],
       code_ref: 'src/pages/SignalLaboratory.tsx::sim',
       reference_ids: ['ref_3', 'ref_4'],
       status: 'aktif',
-      catatan: 'Orde filter simulasi.',
-      source: 'Laboratorium Sinyal',
+      catatan: 'Orde filter digital.',
+      source: sourceLabel,
       page: 'lab',
     }),
   ];
